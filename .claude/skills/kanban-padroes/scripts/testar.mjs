@@ -1,0 +1,531 @@
+// Testa o Meu Kanban em um Chrome ou Edge sem janela, com um perfil temporário.
+// Uso: node testar.mjs [--capturas <pasta>] [--navegador <caminho>] [--app <pasta>]
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+
+const { values: opcoes } = parseArgs({
+  options: { capturas: { type: "string" }, navegador: { type: "string" }, app: { type: "string" } }
+});
+const pastaApp = resolve(opcoes.app ?? fileURLToPath(new URL("../../../../", import.meta.url)));
+const urlApp = pathToFileURL(join(pastaApp, "index.html")).href;
+const navegador = opcoes.navegador ?? [
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium"
+].find(existsSync);
+if (!navegador) {
+  console.error("Chrome ou Edge não encontrado. Informe com --navegador <caminho>.");
+  process.exit(2);
+}
+
+// Conexão com o navegador.
+const perfil = mkdtempSync(join(tmpdir(), "kanban-teste-"));
+const processo = spawn(navegador, [
+  "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${perfil}`,
+  "--no-first-run", "--window-size=1300,900", "about:blank"
+], { stdio: "ignore" });
+const encerrado = new Promise(concluir => processo.once("exit", concluir));
+const esperar = ms => new Promise(concluir => setTimeout(concluir, ms));
+
+async function conectar() {
+  for (let tentativa = 0; tentativa < 80; tentativa += 1) {
+    await esperar(250);
+    try {
+      const porta = readFileSync(join(perfil, "DevToolsActivePort"), "utf8").split("\n")[0];
+      const paginas = await (await fetch(`http://127.0.0.1:${porta}/json`)).json();
+      const pagina = paginas.find(item => item.type === "page");
+      if (!pagina) continue;
+      const conexao = new WebSocket(pagina.webSocketDebuggerUrl);
+      await new Promise((concluir, falhar) => {
+        conexao.onopen = concluir;
+        conexao.onerror = falhar;
+      });
+      return conexao;
+    } catch {
+      // O navegador ainda está abrindo.
+    }
+  }
+  throw new Error("O navegador não respondeu.");
+}
+
+let conexao;
+let ultimoId = 0;
+let erros = [];
+let dialogos = [];
+const respostas = new Map();
+
+function comando(method, params = {}) {
+  return new Promise(concluir => {
+    ultimoId += 1;
+    respostas.set(ultimoId, concluir);
+    conexao.send(JSON.stringify({ id: ultimoId, method, params }));
+  });
+}
+
+function receber({ data }) {
+  const mensagem = JSON.parse(data);
+  if (mensagem.id) {
+    respostas.get(mensagem.id)(mensagem);
+    respostas.delete(mensagem.id);
+  } else if (mensagem.method === "Runtime.exceptionThrown") {
+    const { exceptionDetails } = mensagem.params;
+    erros.push((exceptionDetails.exception?.description ?? exceptionDetails.text).split("\n")[0]);
+  } else if (mensagem.method === "Page.javascriptDialogOpening") {
+    dialogos.push(mensagem.params.message);
+    comando("Page.handleJavaScriptDialog", { accept: true, promptText: "Revisão" });
+  }
+}
+
+// Ações na página.
+async function js(expression) {
+  const { result } = await comando("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
+  return result.result.value;
+}
+
+const chave = "kanban-simples-cards";
+const hoje = () => {
+  const data = new Date();
+  return [data.getFullYear(), data.getMonth() + 1, data.getDate()].map(parte => String(parte).padStart(2, "0")).join("-");
+};
+const quadroBase = () => ({
+  colunas: [{ id: "a-fazer", titulo: "A fazer" }, { id: "fazendo", titulo: "Fazendo" }, { id: "feito", titulo: "Feito" }],
+  cards: {
+    "a-fazer": [
+      { id: "c1", titulo: "Um", descricao: "texto", prioridade: "alta", entrega: "2020-01-05" },
+      { id: "c2", titulo: "Dois", descricao: "", prioridade: "baixa", entrega: hoje() }
+    ],
+    fazendo: [],
+    feito: []
+  }
+});
+
+async function abrir(conteudo = quadroBase(), tema = "claro") {
+  const bruto = typeof conteudo === "string" ? conteudo : JSON.stringify(conteudo);
+  await comando("Page.navigate", { url: urlApp });
+  await esperar(300);
+  await js(`localStorage.clear();
+    localStorage.setItem("${chave}", ${JSON.stringify(bruto)});
+    localStorage.setItem("kanban-tema", "${tema}")`);
+  erros = [];
+  dialogos = [];
+  await comando("Page.reload");
+  await esperar(400);
+}
+
+const salvo = () => js(`JSON.parse(localStorage.getItem("${chave}"))`);
+const ordem = async () => Object.values((await salvo()).cards).map(lista => lista.map(card => card.id).join()).join("|");
+const existe = seletor => js(`Boolean(document.querySelector(${JSON.stringify(seletor)}))`);
+const modalAberto = () => existe("#modal-card[open]");
+const focar = seletor => js(`document.querySelector(${JSON.stringify(seletor)}).focus()`);
+const digitar = text => comando("Input.insertText", { text });
+
+const centro = seletor => js(`(() => {
+  const caixa = document.querySelector(${JSON.stringify(seletor)}).getBoundingClientRect();
+  return [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2];
+})()`);
+const mouse = (type, [x, y], clickCount = 1, buttons = 0) =>
+  comando("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount });
+
+async function clicarEm(ponto, vez = 1) {
+  await mouse("mouseMoved", ponto);
+  await mouse("mousePressed", ponto, vez, 1);
+  await mouse("mouseReleased", ponto, vez);
+  await esperar(80);
+}
+const clicar = async (seletor, vez) => clicarEm(await centro(seletor), vez);
+
+async function duploClique(seletor) {
+  const ponto = await centro(seletor);
+  await clicarEm(ponto, 1);
+  await clicarEm(ponto, 2);
+  await esperar(350);
+}
+
+async function abrirModal() {
+  await abrir();
+  await clicar(titulo1);
+  await esperar(350);
+  conferir(await modalAberto(), "o modal não abriu");
+}
+
+const codigos = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+async function tecla(key, { ctrl = false } = {}) {
+  const dados = { key, code: key, modifiers: ctrl ? 2 : 0, windowsVirtualKeyCode: codigos[key] };
+  await comando("Input.dispatchKeyEvent", { type: "keyDown", ...dados, ...(key === "Enter" && { text: "\r" }) });
+  await comando("Input.dispatchKeyEvent", { type: "keyUp", ...dados });
+  await esperar(80);
+}
+
+async function importar(quadro) {
+  await js(`(() => {
+    const dados = new DataTransfer();
+    dados.items.add(new File([${JSON.stringify(JSON.stringify(quadro))}], "kanban.json"));
+    const entrada = document.querySelector("#arquivo-importacao");
+    entrada.files = dados.files;
+    entrada.dispatchEvent(new Event("change"));
+  })()`);
+  await esperar(300);
+}
+
+// Execução dos casos.
+let total = 0;
+let falhas = 0;
+
+function conferir(condicao, detalhe = "resultado inesperado") {
+  if (!condicao) throw new Error(typeof detalhe === "string" ? detalhe : JSON.stringify(detalhe));
+}
+
+function igual(obtido, esperado) {
+  conferir(JSON.stringify(obtido) === JSON.stringify(esperado),
+    `esperado ${JSON.stringify(esperado)}, obtido ${JSON.stringify(obtido)}`);
+}
+
+async function teste(nome, executar) {
+  total += 1;
+  erros = [];
+  try {
+    await executar();
+    conferir(erros.length === 0, `erro no console: ${erros.join(" | ")}`);
+    console.log(`ok     ${nome}`);
+  } catch (erro) {
+    falhas += 1;
+    console.log(`FALHA  ${nome}: ${erro.message}`);
+  }
+}
+
+const titulo1 = '[data-card-id="c1"] .titulo-card';
+const primeiroTitulo = async () => (await salvo()).cards["a-fazer"][0].titulo;
+
+async function executarTestes() {
+  await teste("adicionar card", async () => {
+    await abrir();
+    await clicar('[data-status="fazendo"] .adicionar-card');
+    igual((await salvo()).cards.fazendo.map(card => card.titulo), ["Novo card"]);
+  });
+  await teste("Enter salva a edição do título", async () => {
+    await abrir();
+    await duploClique(titulo1);
+    await digitar("Novo título");
+    await tecla("Enter");
+    igual(await primeiroTitulo(), "Novo título");
+    conferir(!(await existe(".editor-card")), "o editor continuou aberto");
+  });
+  await teste("Esc cancela a edição do título", async () => {
+    await abrir();
+    await duploClique(titulo1);
+    await digitar("Novo título");
+    await tecla("Escape");
+    igual(await primeiroTitulo(), "Um");
+  });
+  await teste("clicar em um botão durante a edição funciona", async () => {
+    await abrir();
+    await duploClique(titulo1);
+    await digitar("Novo título");
+    await clicar('[data-status="a-fazer"] .adicionar-card');
+    igual((await salvo()).cards["a-fazer"].map(card => card.titulo), ["Novo título", "Dois", "Novo card"]);
+  });
+  await teste("duplo clique fora do título abre o modal", async () => {
+    await abrir();
+    await duploClique('[data-card-id="c1"] .icone-descricao');
+    conferir(await modalAberto());
+  });
+  await teste("modal salva título e descrição", async () => {
+    await abrirModal();
+    await js('document.querySelector("#titulo-modal").select()');
+    await digitar("Pelo modal");
+    await js('document.querySelector("#descricao-modal").select()');
+    await digitar("Outra descrição");
+    await clicar(".botao-salvar");
+    const card = (await salvo()).cards["a-fazer"][0];
+    igual([card.titulo, card.descricao], ["Pelo modal", "Outra descrição"]);
+    conferir(!(await modalAberto()), "o modal continuou aberto");
+  });
+  await teste("Esc, Cancelar e clique fora fecham o modal sem salvar", async () => {
+    for (const fechar of [() => tecla("Escape"), () => clicar("#cancelar-modal"), () => clicarEm([30, 30])]) {
+      await abrirModal();
+      await digitar("Descartado");
+      await fechar();
+      conferir(!(await modalAberto()), "o modal continuou aberto");
+      igual(await primeiroTitulo(), "Um");
+    }
+  });
+  await teste("selecionar texto arrastando para fora mantém o modal", async () => {
+    await abrirModal();
+    const ponto = await centro("#titulo-modal");
+    await mouse("mousePressed", ponto, 1, 1);
+    await mouse("mouseMoved", [40, ponto[1]], 1, 1);
+    await mouse("mouseReleased", [40, ponto[1]]);
+    await esperar(80);
+    conferir(await modalAberto());
+  });
+  await teste("mudar a prioridade salva e mantém o foco", async () => {
+    await abrir();
+    await js(`(() => {
+      const seletor = document.querySelector('[data-card-id="c1"] .prioridade-card');
+      seletor.focus();
+      seletor.value = "baixa";
+      seletor.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    igual((await salvo()).cards["a-fazer"][0].prioridade, "baixa");
+    conferir(await existe('[data-card-id="c1"][data-prioridade="baixa"] .prioridade-baixa:focus'), "o foco se perdeu");
+  });
+  await teste("modal salva e remove a data de entrega", async () => {
+    await abrirModal();
+    igual(await js('document.querySelector("#entrega-modal").value'), "2020-01-05");
+    for (const [valor, exibido] of [["2031-12-25", "25/12"], ["", undefined]]) {
+      await js(`document.querySelector("#entrega-modal").value = "${valor}"`);
+      await clicar(".botao-salvar");
+      igual((await salvo()).cards["a-fazer"][0].entrega, valor);
+      igual(await js('document.querySelector(\'[data-card-id="c1"] time\')?.textContent'), exibido);
+      await js('abrirModalCard("c1")');
+    }
+  });
+  await teste("avisos de entrega seguem o dia local, a coluna e a virada do dia", async () => {
+    // 22h30 em São Paulo: em UTC já é dia 11.
+    await comando("Emulation.setTimezoneOverride", { timezoneId: "America/Sao_Paulo" });
+    const { result } = await comando("Page.addScriptToEvaluateOnNewDocument", { source: `
+      window.agoraTeste = "2026-03-10T22:30:00-03:00";
+      window.Date = class extends Date {
+        constructor(...partes) { super(...(partes.length ? partes : [window.agoraTeste])); }
+      };` });
+    try {
+      const datas = ["2026-03-09", "2026-03-10", "2026-03-11"];
+      const criar = prefixo => datas.map((entrega, i) => ({ id: prefixo + i, titulo: "Card", entrega }));
+      const quadro = quadroBase();
+      quadro.colunas.push({ id: "outra", titulo: "Feito" });
+      quadro.cards = { "a-fazer": criar("a"), fazendo: [], feito: criar("f"), outra: criar("o") };
+      await abrir(quadro);
+      const avisos = id => js(`[...document.querySelectorAll('[data-status="${id}"] time')].map(data => [data.textContent, data.className])`);
+      const semAviso = [["09/03", ""], ["10/03", ""], ["11/03", ""]];
+      igual(await avisos("a-fazer"), [["09/03", "entrega-atrasada"], ["10/03", "entrega-hoje"], ["11/03", ""]]);
+      igual(await avisos("feito"), semAviso);
+      igual(await avisos("outra"), semAviso);
+
+      await focar('[data-card-id="f0"]');
+      await tecla("ArrowLeft", { ctrl: true });
+      igual(await avisos("fazendo"), [["09/03", "entrega-atrasada"]]);
+      await tecla("ArrowRight", { ctrl: true });
+      igual(await avisos("feito"), semAviso);
+
+      await js('window.agoraTeste = "2026-03-11T00:00:30-03:00"; verificarViradaDoDia()');
+      igual(await avisos("a-fazer"), [["09/03", "entrega-atrasada"], ["10/03", "entrega-atrasada"], ["11/03", "entrega-hoje"]]);
+    } finally {
+      await comando("Page.removeScriptToEvaluateOnNewDocument", { identifier: result.identifier });
+      await comando("Emulation.setTimezoneOverride", { timezoneId: "" });
+    }
+  });
+  await teste("excluir e desfazer", async () => {
+    await abrir();
+    await clicar('[data-card-id="c1"] .excluir-card');
+    igual(await ordem(), "c2||");
+    await clicar("#desfazer-exclusao");
+    igual(await ordem(), "c1,c2||");
+  });
+  await teste("buscar, filtrar por prioridade e limpar", async () => {
+    const visiveis = () => js('[...document.querySelectorAll(".card:not([hidden])")].map(card => card.dataset.cardId).join()');
+    await abrir();
+    await focar("#busca-cards");
+    await digitar("TEXTO");
+    igual([await visiveis(), await js('document.querySelector(".contador").textContent')], ["c1", "1"]);
+    await clicar("#limpar-filtros");
+    igual(await visiveis(), "c1,c2");
+    await js('(() => { const filtro = document.querySelector("#filtro-prioridade"); filtro.value = "baixa"; filtro.dispatchEvent(new Event("change")); })()');
+    igual(await visiveis(), "c2");
+  });
+  await teste("card criado com filtro ativo fica visível", async () => {
+    await abrir();
+    await focar("#busca-cards");
+    await digitar("um");
+    await clicar('[data-status="feito"] .adicionar-card');
+    conferir(await existe('[data-status="feito"] .card:not([hidden])'));
+  });
+  await teste("arrastar e soltar move o card", async () => {
+    await abrir();
+    await js(`(() => {
+      const dataTransfer = new DataTransfer();
+      const card = document.querySelector('[data-card-id="c1"]');
+      const destino = document.querySelector('[data-status="feito"] .lista-cards');
+      const disparar = (tipo, alvo) => alvo.dispatchEvent(
+        new DragEvent(tipo, { bubbles: true, cancelable: true, dataTransfer, clientY: 300 }));
+      disparar("dragstart", card);
+      disparar("dragover", destino);
+      disparar("drop", destino);
+    })()`);
+    igual(await ordem(), "c2||c1");
+    conferir(!(await existe(".destino-ativo, .arrastando")), "o destaque do arraste ficou na tela");
+  });
+  await teste("Enter no card abre o modal", async () => {
+    await abrir();
+    await focar('[data-card-id="c1"]');
+    await tecla("Enter");
+    conferir(await modalAberto());
+  });
+  await teste("Ctrl + setas movem o card e mantêm o foco", async () => {
+    await abrir();
+    await focar('[data-card-id="c1"]');
+    const passos = [
+      ["ArrowUp", "c1,c2||"], ["ArrowLeft", "c1,c2||"], ["ArrowDown", "c2,c1||"], ["ArrowRight", "c2|c1|"],
+      ["ArrowRight", "c2||c1"], ["ArrowRight", "c2||c1"], ["ArrowLeft", "c2|c1|"]
+    ];
+    for (const [seta, esperado] of passos) {
+      await tecla(seta, { ctrl: true });
+      igual(await ordem(), esperado);
+      conferir(await existe('[data-card-id="c1"]:focus'), "o foco se perdeu");
+    }
+  });
+  await teste("mover com filtro pula os cards ocultos", async () => {
+    const quadro = quadroBase();
+    quadro.cards["a-fazer"].push({ id: "c3", titulo: "Um três" });
+    await abrir(quadro);
+    await focar("#busca-cards");
+    await digitar("um");
+    await focar('[data-card-id="c1"]');
+    await tecla("ArrowDown", { ctrl: true });
+    igual(await ordem(), "c2,c3,c1||");
+  });
+  await teste("criar e renomear coluna", async () => {
+    await abrir();
+    await js('document.querySelector(".nova-coluna").click()');
+    await clicar('[data-status="fazendo"] .renomear-coluna');
+    igual((await salvo()).colunas.map(coluna => coluna.titulo), ["A fazer", "Revisão", "Feito", "Revisão"]);
+  });
+  await teste("excluir colunas mantém a última", async () => {
+    await abrir();
+    await clicar('[data-card-id="c1"] .excluir-card');
+    for (const id of ["a-fazer", "fazendo", "feito"]) await clicar(`[data-status="${id}"] .excluir-coluna`);
+    igual((await salvo()).colunas.map(coluna => coluna.id), ["feito"]);
+    conferir(await existe("#toast-exclusao[hidden]"), "o Desfazer ficou aberto sem a coluna do card");
+    await comando("Page.reload");
+    await esperar(400);
+    igual(await js('document.querySelectorAll(".coluna").length'), 1);
+  });
+  await teste("formato antigo é convertido", async () => {
+    await abrir({ "a-fazer": [{ id: "v", titulo: "Velho" }], fazendo: [], feito: [] });
+    igual(await js('document.querySelector(".titulo-card").textContent'), "Velho");
+    igual(dialogos, []);
+  });
+  await teste("dados corrompidos são preservados", async () => {
+    await abrir("{quebrado");
+    await clicar('[data-status="a-fazer"] .adicionar-card');
+    igual(await js('localStorage.getItem("kanban-simples-cards-backup")'), "{quebrado");
+  });
+  await teste("importar aceita cards só com os campos básicos", async () => {
+    await abrir();
+    const quadro = quadroBase();
+    quadro.cards.feito.push({ id: "c9", titulo: "Importado" });
+    await importar(quadro);
+    igual(await ordem(), "c1,c2||c9");
+    const { prioridade, entrega } = (await salvo()).cards.feito[0];
+    igual([prioridade, entrega], ["media", ""]);
+  });
+  await teste("importar recusa arquivo inválido sem alterar o quadro", async () => {
+    for (const invalido of [{ id: "c1", titulo: "Repetido" }, { id: "c9", titulo: "X", prioridade: "urgente" },
+      { id: "c9", titulo: "X", entrega: "2026-02-30" }]) {
+      await abrir();
+      const quadro = quadroBase();
+      quadro.cards.feito.push(invalido);
+      await importar(quadro);
+      igual([await ordem(), dialogos.length], ["c1,c2||", 1]);
+    }
+  });
+  await teste("alteração em outra aba aparece nesta", async () => {
+    await abrir();
+    const quadro = quadroBase();
+    quadro.cards.feito.push({ id: "c9", titulo: "Outra aba" });
+    await js(`(() => {
+      const newValue = ${JSON.stringify(JSON.stringify(quadro))};
+      localStorage.setItem("${chave}", newValue);
+      dispatchEvent(new StorageEvent("storage", { key: "${chave}", newValue }));
+    })()`);
+    conferir(await existe('[data-status="feito"] [data-card-id="c9"]'));
+  });
+  for (const tema of ["claro", "escuro"]) {
+    await teste(`textos principais legíveis no tema ${tema}`, async () => {
+      await abrir(undefined, tema);
+      const contrastes = await medirContrastes();
+      const baixos = Object.entries(contrastes).filter(([, valor]) => valor < 4.5);
+      conferir(baixos.length === 0, `contraste abaixo de 4,5: ${JSON.stringify(baixos)}`);
+    });
+  }
+}
+
+async function medirContrastes() {
+  await js(`document.querySelector('[data-status="feito"]').classList.add("destino-ativo");
+    document.querySelector("#toast-exclusao").hidden = false;
+    document.querySelector("#modal-card").showModal()`);
+  await esperar(400);
+  return js(`(() => {
+    const cor = texto => texto.match(/[\\d.]+/g).map(Number);
+    const luz = canais => canais.slice(0, 3)
+      .map(valor => valor / 255)
+      .map(valor => valor <= 0.03928 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4)
+      .reduce((soma, valor, i) => soma + valor * [0.2126, 0.7152, 0.0722][i], 0);
+    const fundo = elemento => {
+      const camadas = [];
+      for (let item = elemento; item; item = item.parentElement) camadas.push(cor(getComputedStyle(item).backgroundColor));
+      return camadas.reverse().reduce((base, camada) => {
+        const opacidade = camada[3] ?? 1;
+        return base.map((valor, i) => camada[i] * opacidade + valor * (1 - opacidade));
+      }, [255, 255, 255]);
+    };
+    const seletores = ["h1", "#busca-cards", ".limpar-filtros", ".titulo-card", ".entrega-atrasada", ".entrega-hoje", ".destino-ativo h2",
+      "#titulo-modal", ".botao-cancelar", ".botao-salvar", "#desfazer-exclusao"];
+    return Object.fromEntries(seletores.map(seletor => {
+      const elemento = document.querySelector(seletor);
+      const [menor, maior] = [luz(cor(getComputedStyle(elemento).color)), luz(fundo(elemento))].sort((a, b) => a - b);
+      return [seletor, Number(((maior + 0.05) / (menor + 0.05)).toFixed(1))];
+    }));
+  })()`);
+}
+
+async function salvarCapturas(pasta) {
+  mkdirSync(pasta, { recursive: true });
+  for (const tema of ["claro", "escuro"]) {
+    for (const modal of [false, true]) {
+      const quadro = quadroBase();
+      quadro.cards.fazendo.push({ id: "c3", titulo: "Entrega futura com um título bem mais longo", entrega: "2099-12-31" });
+      quadro.cards.feito.push({ id: "c4", titulo: "Entregue", entrega: "2020-01-05" });
+      await abrir(quadro, tema);
+      if (modal) await js('abrirModalCard("c1")');
+      await esperar(200);
+      const { result } = await comando("Page.captureScreenshot");
+      const arquivo = join(pasta, `${tema}${modal ? "-modal" : ""}.png`);
+      writeFileSync(arquivo, Buffer.from(result.data, "base64"));
+      console.log(`captura: ${arquivo}`);
+    }
+  }
+}
+
+try {
+  conexao = await conectar();
+  conexao.onmessage = receber;
+  await comando("Page.enable");
+  await comando("Runtime.enable");
+  // Sem janela, a página não recebe foco por conta própria.
+  await comando("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await executarTestes();
+  if (opcoes.capturas) await salvarCapturas(resolve(opcoes.capturas));
+  console.log(`\n${total - falhas} de ${total} testes passaram.`);
+  process.exitCode = falhas ? 1 : 0;
+} catch (erro) {
+  console.error("Não foi possível concluir os testes:", erro);
+  process.exitCode = 2;
+} finally {
+  if (conexao) comando("Browser.close");
+  await Promise.race([encerrado, esperar(3000)]);
+  processo.kill();
+  conexao?.close();
+  try {
+    rmSync(perfil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {
+    console.warn(`Não foi possível apagar o perfil temporário: ${perfil}`);
+  }
+}

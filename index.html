@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F5F5F4">
+  <meta name="description" content="Organize tarefas em um quadro Kanban simples e pessoal.">
+  <title>Meu Kanban</title>
+  <link rel="stylesheet" href="src/css/style.css">
+  <script src="src/js/config.js" defer></script>
+  <script src="src/js/dados.js" defer></script>
+  <script src="src/js/tema.js" defer></script>
+  <script src="src/js/renderizacao.js" defer></script>
+  <script src="src/js/colunas.js" defer></script>
+  <script src="src/js/cards.js" defer></script>
+  <script src="src/js/modal.js" defer></script>
+  <script src="src/js/mover.js" defer></script>
+  <script src="src/js/arquivo.js" defer></script>
+  <script src="src/js/app.js" defer></script>
+</head>
+<body>
+  <main class="aplicativo">
+    <header class="cabecalho">
+      <div>
+        <p class="sobretitulo">ORGANIZAÇÃO</p>
+        <h1>Meu Kanban</h1>
+      </div>
+      <div class="acoes-cabecalho">
+        <p class="instrucao">Arraste cards entre colunas. Clique para editar e use as opções de prioridade em cada card. No teclado: Tab seleciona, Enter edita e Ctrl + setas move.</p>
+        <div class="botoes-topo">
+          <button class="alternar-tema" id="exportar-quadro" type="button">Exportar</button>
+          <button class="alternar-tema" id="importar-quadro" type="button">Importar</button>
+          <input id="arquivo-importacao" type="file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+    </header>
+
+    <form class="barra-filtros" id="barra-filtros" role="search">
+      <label class="campo-filtro campo-busca" for="busca-cards">
+        <span>Buscar cards</span>
+        <input id="busca-cards" type="search" placeholder="Título ou descrição" autocomplete="off">
+      </label>
+      <label class="campo-filtro" for="filtro-prioridade">
+        <span>Prioridade</span>
+        <select id="filtro-prioridade">
+          <option value="todas">Todas</option>
+          <option value="baixa">Baixa</option>
+          <option value="media">Média</option>
+          <option value="alta">Alta</option>
+        </select>
+      </label>
+      <button class="limpar-filtros" id="limpar-filtros" type="button">Limpar filtros</button>
+    </form>
+
+    <section class="quadro" id="quadro" aria-label="Quadro Kanban"></section>
+    <p class="somente-leitor" id="anuncio" role="status"></p>
+    <footer class="rodape-app">
+      <button class="alternar-tema" id="alternar-tema" type="button" aria-pressed="false">Tema escuro</button>
+    </footer>
+  </main>
+
+  <dialog class="modal-card" id="modal-card" aria-labelledby="titulo-modal-card">
+    <form class="formulario-modal" id="formulario-modal">
+      <h2 id="titulo-modal-card">Editar card</h2>
+      <label class="campo-modal" for="titulo-modal">
+        Título
+        <input id="titulo-modal" name="titulo" type="text" required>
+      </label>
+      <label class="campo-modal" for="descricao-modal">
+        Descrição
+        <textarea id="descricao-modal" name="descricao" rows="5"></textarea>
+      </label>
+      <label class="campo-modal" for="entrega-modal">
+        Data de entrega
+        <input id="entrega-modal" name="entrega" type="date" max="9999-12-31">
+      </label>
+      <div class="acoes-modal">
+        <button class="botao-cancelar" id="cancelar-modal" type="button">Cancelar</button>
+        <button class="botao-salvar" type="submit">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-exclusao" id="toast-exclusao" role="status" aria-live="polite" hidden>
+    <span>Card excluído</span>
+    <button id="desfazer-exclusao" type="button">Desfazer</button>
+  </div>
+</body>
+</html>

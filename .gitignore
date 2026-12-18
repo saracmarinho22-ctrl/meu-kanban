@@ -1,0 +1,26 @@
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.idea/
+.vscode/
+*.swp
+
+# Configuração pessoal do Claude Code
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Dependências, logs e temporários
+node_modules/
+*.log
+*.tmp
+
+# Quadros exportados pelo app (dados pessoais)
+kanban*.json
