@@ -9,7 +9,8 @@ function criarCard(status) {
     titulo: tituloPadrao,
     descricao: "",
     prioridade: "media",
-    entrega: ""
+    entrega: "",
+    checklist: []
   };
   cards[status].push(novoCard);
   salvar();

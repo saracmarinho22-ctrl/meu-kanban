@@ -409,6 +409,17 @@ h1 {
   font-weight: 650;
 }
 
+.checklist-card {
+  flex: 0 0 100%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.checklist-completo {
+  color: var(--mutedStrong);
+}
+
 .entrega-atrasada,
 .entrega-hoje {
   display: inline-block;
@@ -650,6 +661,101 @@ button:focus-visible,
   min-height: 130px;
   resize: vertical;
   line-height: 1.5;
+}
+
+.checklist-modal {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.checklist-modal legend {
+  margin-bottom: 7px;
+  padding: 0;
+}
+
+.progresso-checklist-modal {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.lista-checklist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-checklist:empty {
+  display: none;
+}
+
+.item-checklist,
+.novo-item-checklist {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.campo-modal .marcar-item-checklist {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.campo-modal .texto-item-checklist {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+}
+
+.item-checklist:has(.marcar-item-checklist:checked) .texto-item-checklist {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.remover-item-checklist {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mutedStrong);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+
+.remover-item-checklist:hover,
+.remover-item-checklist:focus-visible {
+  background: var(--column);
+}
+
+.campo-modal #novo-item-checklist {
+  flex: 1;
+  min-width: 0;
+}
+
+.adicionar-item-checklist {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--page);
+  color: var(--mutedStrong);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.adicionar-item-checklist:hover {
+  background: var(--column);
 }
 
 .acoes-modal {

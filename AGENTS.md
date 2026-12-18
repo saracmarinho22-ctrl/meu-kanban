@@ -22,6 +22,7 @@ Depois de cada mudança:
 3. Abra `index.html` no navegador e confira se não há erros no console.
 4. Teste, nos temas claro e escuro, o que foi alterado e o que pode ter sido afetado:
    - criar, editar (clique e duplo clique no título), excluir e desfazer a exclusão de cards;
+   - adicionar, marcar, editar e remover subtarefas do checklist no modal;
    - mover cards com o mouse e com Ctrl + setas;
    - criar, renomear e excluir colunas;
    - buscar, filtrar por prioridade, exportar e importar.
@@ -71,7 +72,8 @@ O estado fica nas variáveis `colunas` e `cards`, em `src/js/dados.js`, e é sal
   "colunas": [{ "id": "a-fazer", "titulo": "A fazer" }],
   "cards": {
     "a-fazer": [
-      { "id": "1", "titulo": "Exemplo", "descricao": "", "prioridade": "media", "entrega": "2026-03-10" }
+      { "id": "1", "titulo": "Exemplo", "descricao": "", "prioridade": "media", "entrega": "2026-03-10",
+        "checklist": [{ "id": "a1", "texto": "Subtarefa", "feito": false }] }
     ]
   }
 }
@@ -80,6 +82,7 @@ O estado fica nas variáveis `colunas` e `cards`, em `src/js/dados.js`, e é sal
 - A ordem das listas é a ordem na tela.
 - `prioridade` é `baixa`, `media` ou `alta`.
 - `entrega` é uma data `AAAA-MM-DD` ou um texto vazio.
+- `checklist` é uma lista de subtarefas `{ id, texto, feito }`, com `feito` booleano. Cards sem o campo recebem uma lista vazia.
 - O quadro precisa ter pelo menos uma coluna, e cada coluna precisa ter uma lista em `cards`, mesmo que vazia.
 - `normalizarQuadro()` valida os dados. No carregamento, corrige campos inválidos; na importação (`estrito: true`), recusa o arquivo.
 - `carregar()` também converte o formato antigo, que não tinha `colunas`.

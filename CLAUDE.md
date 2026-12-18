@@ -39,7 +39,7 @@ Os arquivos de `src/js` são scripts clássicos e compartilham o escopo global: 
 
 O estado fica em `colunas` e `cards` (`src/js/dados.js`) e no `localStorage`:
 
-- `kanban-simples-cards`: `{ colunas: [{ id, titulo }], cards: { [idColuna]: [{ id, titulo, descricao, prioridade, entrega }] } }`. A ordem dos arrays é a ordem na tela; `prioridade` é `baixa`, `media` ou `alta`; `entrega` é `AAAA-MM-DD` ou vazia.
+- `kanban-simples-cards`: `{ colunas: [{ id, titulo }], cards: { [idColuna]: [{ id, titulo, descricao, prioridade, entrega, checklist }] } }`. A ordem dos arrays é a ordem na tela; `prioridade` é `baixa`, `media` ou `alta`; `entrega` é `AAAA-MM-DD` ou vazia; `checklist` é `[{ id, texto, feito }]`, com `feito` booleano (cards antigos recebem `[]`).
 - `kanban-simples-cards-backup`: dados originais, quando não foi possível lê-los.
 - `kanban-tema`: `claro` ou `escuro`.
 

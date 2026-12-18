@@ -9,8 +9,9 @@ Abra o arquivo `index.html` no navegador.
 - Crie, renomeie e exclua colunas.
 - Clique em um card para editá-lo, ou dê um duplo clique no título para mudar só o nome.
 - Defina uma data de entrega: ela fica vermelha se estiver atrasada e laranja-claro se vencer hoje, exceto na coluna "Feito".
+- Monte um checklist de subtarefas no card: o progresso (ex.: ☑ 1/3) aparece no quadro.
 - Arraste os cards para movê-los.
-- Busque por texto e filtre por prioridade.
+- Busque por texto (título, descrição ou subtarefa) e filtre por prioridade.
 - Alterne entre tema claro e escuro.
 
 ### Teclado
