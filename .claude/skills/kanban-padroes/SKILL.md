@@ -9,7 +9,7 @@ A estrutura, as convenções e o formato dos dados estão no `CLAUDE.md` da raiz
 
 ## Fluxo de trabalho
 
-Os caminhos abaixo são relativos a `frontend/` (os scripts, a `frontend/src/js/`).
+Nas receitas, `index.html` fica em `frontend/` e os scripts, em `frontend/src/js/`.
 
 1. Leia os arquivos envolvidos antes de editar. Eles são curtos, e quase sempre já existe algo parecido para seguir.
 2. Faça a menor mudança que resolve o pedido, reaproveitando funções, classes e variáveis CSS existentes.

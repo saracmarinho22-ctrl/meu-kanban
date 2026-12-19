@@ -2,7 +2,7 @@
 
 Este arquivo orienta assistentes de código que trabalham no **Meu Kanban**, um quadro Kanban pessoal com frontend em HTML, CSS e JavaScript puros, entregue por um backend FastAPI em um container Docker.
 
-`CLAUDE.md` traz as mesmas orientações para o Claude Code. Ao alterar um dos dois, atualize o outro.
+`CLAUDE.md` traz as mesmas orientações para o Claude Code, além da visão do produto, do processo e do design da IA. Ao alterar o que é comum aos dois, atualize ambos.
 
 ## Regras principais
 
@@ -65,7 +65,7 @@ Dockerfile            Imagem do app e etapa de testes do backend
 
 ## Dados
 
-O estado fica nas variáveis `colunas` e `cards`, em `frontend/src/js/dados.js`, e é salvo no `localStorage`:
+O estado fica nas variáveis `colunas` e `cards`, em `frontend/src/js/dados.js`, e é salvo no `localStorage`, que é separado por endereço (`localhost:8000` não vê o que foi salvo em `file://`):
 
 | Chave | Conteúdo |
 | --- | --- |

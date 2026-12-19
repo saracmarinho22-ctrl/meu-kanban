@@ -37,7 +37,7 @@ No quadro:
 
 O quadro fica salvo apenas no navegador em que você o usa. Limpar os dados do navegador apaga o quadro: use **Exportar** para guardar uma cópia e **Importar** para restaurá-la.
 
-Se você usava o app abrindo o `index.html` direto do disco, seus cards não aparecem em http://localhost:8000, porque o navegador separa os dados por endereço. Abra `frontend/index.html`, clique em **Exportar** e importe o arquivo no novo endereço. Se o quadro antigo não aparecer ali, volte o `index.html` e a pasta `src` para o lugar original e exporte de lá.
+Se você usava o app abrindo o `index.html` direto do disco, seus cards não aparecem em http://localhost:8000, porque o navegador separa os dados por endereço. Abra `frontend/index.html`, clique em **Exportar** e importe o arquivo no novo endereço. Se o quadro antigo não aparecer ali, copie `frontend/index.html` e `frontend/src` para o lugar de onde você abria o app, exporte de lá e apague as cópias.
 
 ## Estrutura
 
