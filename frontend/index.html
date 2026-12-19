@@ -16,6 +16,7 @@
   <script src="src/js/modal.js" defer></script>
   <script src="src/js/mover.js" defer></script>
   <script src="src/js/arquivo.js" defer></script>
+  <script src="src/js/acoes.js" defer></script>
   <script src="src/js/chat.js" defer></script>
   <script src="src/js/app.js" defer></script>
 </head>
@@ -97,10 +98,10 @@
       <button class="fechar-chat" id="fechar-chat" type="button" aria-label="Fechar o assistente">×</button>
     </header>
     <div class="mensagens-chat" id="mensagens-chat" role="log" aria-label="Conversa" tabindex="0">
-      <p class="mensagem-chat mensagem-assistente">Olá! Pergunte algo sobre o seu quadro, como “o que está atrasado?”.</p>
+      <p class="mensagem-chat mensagem-assistente">Olá! Pergunte algo, como “o que está atrasado?”, ou peça uma mudança, como “crie um card Pagar conta com prioridade alta”.</p>
     </div>
     <form class="formulario-chat" id="formulario-chat">
-      <textarea id="texto-chat" rows="2" maxlength="4000" placeholder="Pergunte sobre o quadro" aria-label="Mensagem para o assistente"></textarea>
+      <textarea id="texto-chat" rows="2" maxlength="4000" placeholder="Pergunte ou peça algo" aria-label="Mensagem para o assistente"></textarea>
       <button class="botao-salvar enviar-chat" id="enviar-chat" type="submit">Enviar</button>
       <p class="aviso-chat">Ao enviar, a conversa e todo o quadro vão para um serviço de IA externo (OpenRouter).</p>
     </form>

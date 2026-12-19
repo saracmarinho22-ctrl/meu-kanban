@@ -45,6 +45,7 @@ frontend/
     modal.js          Janela de edição do card
     mover.js          Arrastar e soltar, e teclado
     arquivo.js        Exportar e importar
+    acoes.js          Confere e aplica as ações pedidas pela IA
     chat.js           Painel de chat com a IA
     app.js            Eventos gerais e inicialização
 backend/              Projeto uv
@@ -108,7 +109,9 @@ O estado fica nas variáveis `colunas` e `cards`, em `frontend/src/js/dados.js`,
 
 ## Chat
 
-O histórico da conversa fica só na memória da página, em `conversa` (`chat.js`). O chat só lê o quadro. Quem calcula o que está atrasado é o backend (`situacao_entrega()`), com a data enviada pelo navegador, e não a IA. A regra da coluna "Feito" existe nos dois lados: ao mudar `colunaConcluida()`, mude também `coluna_concluida()`. Erros viram um `detail` em português, sem detalhes internos, e o painel o mostra.
+O histórico da conversa fica só na memória da página, em `conversa` (`chat.js`). Cada resposta traz `mensagem` e `acoes`. Quem calcula o que está atrasado é o backend (`situacao_entrega()`), com a data enviada pelo navegador, e não a IA. A regra da coluna "Feito" existe nos dois lados: ao mudar `colunaConcluida()`, mude também `coluna_concluida()`. Erros viram um `detail` em português, sem detalhes internos, e o painel o mostra.
+
+A IA só propõe: `aplicarAcoes()` (`acoes.js`) confere cada ação no quadro atual, aplica as válidas na ordem recebida e devolve as inválidas como avisos. Campos nulos não mudam, e texto vazio limpa a descrição ou a data. Exclusões nunca são aplicadas direto: o chat lista os cards e espera o clique em Excluir.
 
 Nos testes, a IA é sempre simulada. Não chame a API de verdade.
 

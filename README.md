@@ -35,7 +35,15 @@ No quadro:
 
 ## Assistente de IA
 
-O botão **Assistente** abre um chat que responde perguntas sobre o quadro, como "o que está atrasado?". Ele ainda não altera os cards. Recarregar a página começa uma conversa nova.
+O botão **Assistente** abre um chat que responde perguntas sobre o quadro, como "o que está atrasado?", e altera os cards quando você pede:
+
+- "Crie um card Pagar internet com prioridade alta"
+- "Adie o dentista para sexta-feira"
+- "Marque comprar passagem como feita"
+- "Mova tudo o que está atrasado para Fazendo"
+- "Exclua o card do relatório" (o chat mostra os cards e pede sua confirmação)
+
+Só as exclusões pedem confirmação, e as mudanças feitas pelo chat não têm "Desfazer". Colunas continuam sendo criadas, renomeadas e excluídas no quadro. Recarregar a página começa uma conversa nova.
 
 Para ativá-lo:
 
@@ -65,6 +73,7 @@ frontend/
     modal.js          Janela de edição do card
     mover.js          Arrastar e soltar, e teclado
     arquivo.js        Exportar e importar
+    acoes.js          Confere e aplica as ações pedidas pela IA
     chat.js           Painel de chat com a IA
     app.js            Eventos e inicialização
 backend/              Projeto uv

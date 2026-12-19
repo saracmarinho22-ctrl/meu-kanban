@@ -717,6 +717,28 @@ body:has(.painel-chat:not([hidden])) .toast-exclusao {
   font-style: italic;
 }
 
+.mensagem-acao {
+  padding: 0 13px;
+  color: var(--mutedStrong);
+  font-size: 0.82rem;
+}
+
+.confirmacao-chat {
+  border: 1px solid var(--borderStrong);
+  background: var(--white);
+  white-space: normal;
+}
+
+.confirmacao-chat p {
+  margin: 0;
+  font-weight: 650;
+}
+
+.confirmacao-chat ul {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+
 .mensagem-erro {
   background: var(--priorityHighBg);
   color: var(--priorityHighText);

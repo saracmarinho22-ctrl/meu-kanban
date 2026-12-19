@@ -247,6 +247,13 @@ async function perguntar(texto) {
   await tecla("Enter");
 }
 
+// Abre o chat e faz um pedido que a IA simulada responde com as ações indicadas.
+async function pedirAcoes(acoes) {
+  await abrirChat();
+  await responderChat({ mensagem: "Certo.", acoes });
+  await perguntar("Pedido");
+}
+
 const mensagensChat = () => js(`[...document.querySelectorAll(".mensagem-chat")]
   .map(item => [item.className.split("mensagem-").at(-1), item.textContent])`);
 
@@ -545,7 +552,7 @@ async function executarTestes() {
   await teste("o chat envia histórico, quadro e data, e não altera o quadro", async () => {
     await abrirChat();
     const antes = await js("({ colunas, cards })");
-    await responderChat({ mensagem: "<b>Um</b>\nestá atrasado" });
+    await responderChat({ mensagem: "<b>Um</b>\nestá atrasado", acoes: [] });
     await perguntar("O que está atrasado?");
     igual(await mensagensChat(), [["usuaria", "O que está atrasado?"], ["assistente", "<b>Um</b>\nestá atrasado"]]);
     conferir(!(await existe("#mensagens-chat b")), "a resposta entrou como HTML");
@@ -559,7 +566,7 @@ async function executarTestes() {
   });
   await teste("o chat indica a espera e não envia duas vezes", async () => {
     await abrirChat();
-    await responderChat({ mensagem: "Pronto" }, { atraso: 400 });
+    await responderChat({ mensagem: "Pronto", acoes: [] }, { atraso: 400 });
     await perguntar("Oi");
     conferir(await existe(".mensagem-espera"), "faltou indicar a espera");
     await perguntar("De novo");
@@ -570,7 +577,7 @@ async function executarTestes() {
   });
   await teste("enviar pelo botão mantém o foco no chat", async () => {
     await abrirChat();
-    await responderChat({ mensagem: "Pronto" });
+    await responderChat({ mensagem: "Pronto", acoes: [] });
     await focar("#texto-chat");
     await digitar("Oi");
     await clicar("#enviar-chat");
@@ -591,10 +598,126 @@ async function executarTestes() {
       igual([tipo, texto.startsWith(trecho)], ["erro", true]);
       igual(await js('document.querySelector("#texto-chat").value'), "Oi");
     }
-    await responderChat({ mensagem: "Agora sim" });
+    await responderChat({ mensagem: "Agora sim", acoes: [] });
     await tecla("Enter");
     igual((await js("window.pedidosChat")).at(-1).mensagens.length, 1);
     igual((await mensagensChat()).at(-1), ["assistente", "Agora sim"]);
+  });
+  await teste("a IA cria um card, visível mesmo com filtro ativo", async () => {
+    await abrirChat();
+    await js('filtroPrioridade.value = "baixa"; aplicarFiltros()');
+    await responderChat({ mensagem: "Criado.", acoes: [
+      { tipo: "criar_card", titulo: " <i>Pagar</i> conta ", coluna: "fazendo", prioridade: "alta", entrega: "2031-02-03",
+        descricao: "Luz", checklist: [{ texto: "Achar boleto", feito: false }], card_id: null },
+      { tipo: "criar_card", titulo: "Simples", coluna: "fazendo", descricao: null, prioridade: null, entrega: null, checklist: null }
+    ] });
+    await perguntar("Crie");
+    const [completo, simples] = (await salvo()).cards.fazendo;
+    igual([completo.titulo, completo.prioridade, completo.entrega, completo.descricao], ["<i>Pagar</i> conta", "alta", "2031-02-03", "Luz"]);
+    igual(completo.checklist.map(item => [item.texto, item.feito, typeof item.id]), [["Achar boleto", false, "string"]]);
+    igual([simples.prioridade, simples.entrega, simples.descricao, simples.checklist], ["media", "", "", []]);
+    conferir(await existe(`[data-card-id="${completo.id}"]:not([hidden])`), "o filtro escondeu o card criado");
+    conferir(!(await existe("#quadro i, #mensagens-chat i")), "o título entrou como HTML");
+    igual((await mensagensChat()).at(-1), ["acao", "Criado: “<i>Pagar</i> conta”, em Fazendo\nCriado: “Simples”, em Fazendo"]);
+    const { cards: antes } = await salvo();
+    await carregarPagina("Page.reload");
+    igual([(await salvo()).cards, await js('document.querySelectorAll(\'[data-status="fazendo"] .card\').length')], [antes, 2]);
+  });
+  await teste("a IA pode omitir a coluna ao criar ou citá-la pelo título", async () => {
+    await pedirAcoes([
+      { tipo: "criar_card", titulo: "Sem coluna", coluna: null },
+      { tipo: "criar_card", titulo: "Pelo título", coluna: "Fazendo" }
+    ]);
+    const { cards } = await salvo();
+    igual([cards["a-fazer"].at(-1).titulo, cards.fazendo.map(card => card.titulo)], ["Sem coluna", ["Pelo título"]]);
+  });
+  await teste("a IA não edita um card aberto no modal, que sobrescreveria a mudança", async () => {
+    await abrirChat();
+    await responderChat({ mensagem: "Certo.", acoes: [
+      { tipo: "editar_card", card_id: "c1", entrega: "2031-01-01" }, { tipo: "editar_card", card_id: "c2", titulo: "Editado" }
+    ] }, { atraso: 600 });
+    await perguntar("Pedido");
+    await js('abrirModalCard("c1")');
+    await esperarAte(() => existe(".mensagem-acao"), "a ação da IA");
+    igual((await salvo()).cards["a-fazer"].map(card => [card.titulo, card.entrega]), [["Um", "2020-01-05"], ["Editado", hoje()]]);
+    conferir((await mensagensChat()).at(-1)[1].includes("aberto para edição"), "faltou o aviso");
+  });
+  await teste("a IA move um card", async () => {
+    await pedirAcoes([{ tipo: "mover_card", card_id: "c1", coluna: "feito" }]);
+    igual(await ordem(), "c2||c1");
+    conferir(await existe('[data-status="feito"] [data-card-id="c1"]'), "a tela não mudou");
+  });
+  await teste("a IA edita só os campos pedidos", async () => {
+    await pedirAcoes([
+      { tipo: "editar_card", card_id: "c1", titulo: null, prioridade: "baixa", entrega: "", descricao: null,
+        checklist: [{ texto: "Lavar louça", feito: true }, { texto: "Nova", feito: false }] },
+      { tipo: "editar_card", card_id: "c2", titulo: "Dois e meio" }
+    ]);
+    const [um, dois] = (await salvo()).cards["a-fazer"];
+    igual([um.titulo, um.prioridade, um.entrega, um.descricao], ["Um", "baixa", "", "texto"]);
+    igual(um.checklist.map(item => [item.texto, item.feito]), [["Lavar louça", true], ["Nova", false]]);
+    igual(um.checklist[0].id, "i2");
+    igual([dois.titulo, dois.prioridade], ["Dois e meio", "baixa"]);
+  });
+  await teste("a IA só exclui depois da confirmação", async () => {
+    const excluir = [{ tipo: "excluir_card", card_id: "c1" }, { tipo: "excluir_card", card_id: "c2" }, { tipo: "excluir_card", card_id: "c1" }];
+    await pedirAcoes(excluir);
+    igual(await ordem(), "c1,c2||");
+    igual(await js('[...document.querySelectorAll(".confirmacao-chat li")].map(item => item.textContent)'), ["Um", "Dois"]);
+    await clicar(".confirmacao-chat .botao-cancelar");
+    igual([await ordem(), (await mensagensChat()).at(-1)], ["c1,c2||", ["acao", "Exclusão cancelada."]]);
+    conferir(!(await existe(".confirmacao-chat button")), "os botões continuaram depois de cancelar");
+
+    await pedirAcoes(excluir);
+    await clicar(".confirmacao-chat .botao-salvar");
+    igual([await ordem(), (await mensagensChat()).at(-1)], ["||", ["acao", "2 cards excluídos."]]);
+    conferir(await existe("#texto-chat:focus"), "o foco não voltou ao campo");
+  });
+  await teste("confirmar a exclusão de um card que já saiu do quadro avisa", async () => {
+    await pedirAcoes([{ tipo: "excluir_card", card_id: "c1" }]);
+    await js('document.querySelector(\'[data-card-id="c1"] .excluir-card\').click()');
+    await clicar(".confirmacao-chat .botao-salvar");
+    igual([await ordem(), (await mensagensChat()).at(-1)[0]], ["c2||", "erro"]);
+  });
+  await teste("várias ações são aplicadas na ordem, e as inválidas viram avisos", async () => {
+    await pedirAcoes([
+      { tipo: "mover_card", card_id: "c2", coluna: "feito" },
+      { tipo: "mover_card", card_id: "nao-existe", coluna: "feito" },
+      { tipo: "editar_card", card_id: "c2", titulo: "Depois de mover" },
+      { tipo: "mover_card", card_id: "c1", coluna: "feito" }
+    ]);
+    igual(await ordem(), "||c2,c1");
+    const [, , feitas, problemas] = await mensagensChat();
+    igual(feitas, ["acao", "Movido: “Dois”, para Feito\nEditado: “Depois de mover”\nMovido: “Um”, para Feito"]);
+    igual(problemas, ["erro", "O card pedido não existe mais no quadro."]);
+  });
+  await teste("ações inválidas da IA não mudam nada", async () => {
+    for (const acao of [
+      null, { tipo: "apagar_tudo" }, { tipo: "excluir_card", card_id: null },
+      { tipo: "criar_card", titulo: "X", coluna: "nao-existe" }, { tipo: "criar_card", titulo: "X", coluna: "__proto__" },
+      { tipo: "criar_card", titulo: " ", coluna: "feito" }, { tipo: "criar_card", titulo: null, coluna: "feito" },
+      { tipo: "mover_card", card_id: "c1", coluna: null }, { tipo: "mover_card", card_id: "c1", coluna: "a-fazer" },
+      { tipo: "editar_card", card_id: "c1" }, { tipo: "editar_card", card_id: "c1", titulo: "" },
+      { tipo: "editar_card", card_id: "c1", titulo: "Y", entrega: "2026-02-30" },
+      { tipo: "editar_card", card_id: "c1", titulo: "Y", prioridade: "urgente" },
+      { tipo: "editar_card", card_id: "c1", titulo: "Y", checklist: [{ texto: "", feito: true }] }
+    ]) {
+      await abrirChat();
+      const antes = await js("({ colunas, cards })");
+      await responderChat({ mensagem: "Certo.", acoes: [acao] });
+      await perguntar("Pedido");
+      igual([acao, await js("({ colunas, cards })")], [acao, antes]);
+      igual([acao, (await mensagensChat()).map(([tipo]) => tipo)], [acao, ["usuaria", "assistente", "erro"]]);
+    }
+  });
+  await teste("a resposta da IA não descarta um título em edição", async () => {
+    await abrirChat();
+    await responderChat({ mensagem: "Certo.", acoes: [{ tipo: "mover_card", card_id: "c2", coluna: "feito" }] }, { atraso: 1200 });
+    await perguntar("Pedido");
+    await js('iniciarEdicao(document.querySelector(\'[data-card-id="c1"]\'))');
+    await digitar("Em edição");
+    await esperarAte(() => existe(".mensagem-acao"), "a ação da IA");
+    igual([await ordem(), await primeiroTitulo()], ["c1||c2", "Em edição"]);
   });
   for (const tema of ["claro", "escuro"]) {
     await teste(`textos principais legíveis no tema ${tema}`, async () => {
@@ -610,7 +733,8 @@ async function medirContrastes() {
   await js(`document.querySelector('[data-status="feito"]').classList.add("destino-ativo");
     document.querySelector("#toast-exclusao").hidden = false;
     painelChat.hidden = false;
-    ["usuaria", "espera", "erro"].forEach(tipo => mostrarMensagemChat("Texto", tipo));
+    pedirConfirmacaoDeExclusao([{ id: "c1", titulo: "Um" }]);
+    ["usuaria", "espera", "erro", "acao"].forEach(tipo => mostrarMensagemChat("Texto", tipo));
     abrirModalCard("c1")`);
   await esperar(400);
   return js(`(() => {
@@ -629,7 +753,8 @@ async function medirContrastes() {
     };
     const seletores = ["h1", "#busca-cards", ".limpar-filtros", ".titulo-card", ".entrega-atrasada", ".entrega-hoje", ".destino-ativo h2",
       ".checklist-card", "#titulo-modal", ".texto-item-checklist", ".adicionar-item-checklist", ".botao-cancelar", ".botao-salvar", "#desfazer-exclusao",
-      "#titulo-chat", ".mensagem-usuaria", ".mensagem-assistente", ".mensagem-espera", ".mensagem-erro", "#texto-chat", "#enviar-chat", ".aviso-chat"];
+      "#titulo-chat", ".mensagem-usuaria", ".mensagem-assistente", ".mensagem-espera", ".mensagem-erro", ".mensagem-acao",
+      ".confirmacao-chat li", ".confirmacao-chat .botao-cancelar", ".confirmacao-chat .botao-salvar", "#texto-chat", "#enviar-chat", ".aviso-chat"];
     return Object.fromEntries(seletores.map(seletor => {
       const elemento = document.querySelector(seletor);
       const [menor, maior] = [luz(cor(getComputedStyle(elemento).color)), luz(fundo(elemento))].sort((a, b) => a - b);
