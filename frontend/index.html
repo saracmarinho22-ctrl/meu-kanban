@@ -16,6 +16,7 @@
   <script src="src/js/modal.js" defer></script>
   <script src="src/js/mover.js" defer></script>
   <script src="src/js/arquivo.js" defer></script>
+  <script src="src/js/chat.js" defer></script>
   <script src="src/js/app.js" defer></script>
 </head>
 <body>
@@ -28,6 +29,7 @@
       <div class="acoes-cabecalho">
         <p class="instrucao">Arraste cards entre colunas. Clique para editar e use as opções de prioridade em cada card. No teclado: Tab seleciona, Enter edita e Ctrl + setas move.</p>
         <div class="botoes-topo">
+          <button class="alternar-tema" id="abrir-chat" type="button" aria-expanded="false" aria-controls="painel-chat">Assistente</button>
           <button class="alternar-tema" id="exportar-quadro" type="button">Exportar</button>
           <button class="alternar-tema" id="importar-quadro" type="button">Importar</button>
           <input id="arquivo-importacao" type="file" accept="application/json,.json" hidden>
@@ -88,6 +90,21 @@
       </div>
     </form>
   </dialog>
+
+  <aside class="painel-chat" id="painel-chat" aria-labelledby="titulo-chat" hidden>
+    <header class="cabecalho-chat">
+      <h2 id="titulo-chat">Assistente</h2>
+      <button class="fechar-chat" id="fechar-chat" type="button" aria-label="Fechar o assistente">×</button>
+    </header>
+    <div class="mensagens-chat" id="mensagens-chat" role="log" aria-label="Conversa" tabindex="0">
+      <p class="mensagem-chat mensagem-assistente">Olá! Pergunte algo sobre o seu quadro, como “o que está atrasado?”.</p>
+    </div>
+    <form class="formulario-chat" id="formulario-chat">
+      <textarea id="texto-chat" rows="2" maxlength="4000" placeholder="Pergunte sobre o quadro" aria-label="Mensagem para o assistente"></textarea>
+      <button class="botao-salvar enviar-chat" id="enviar-chat" type="submit">Enviar</button>
+      <p class="aviso-chat">Ao enviar, a conversa e todo o quadro vão para um serviço de IA externo (OpenRouter).</p>
+    </form>
+  </aside>
 
   <div class="toast-exclusao" id="toast-exclusao" role="status" aria-live="polite" hidden>
     <span>Card excluído</span>

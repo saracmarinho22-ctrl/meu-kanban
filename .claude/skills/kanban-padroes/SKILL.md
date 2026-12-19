@@ -33,6 +33,7 @@ Um campo atravessa vários arquivos. Esquecer um deles costuma causar perda de d
 | `modal.js` | Preencher em `abrirModalCard()` e gravar no `submit`. |
 | `renderizacao.js`, `criarElementoCard()` | Mostrar no card, se for útil ali. |
 | `renderizacao.js`, `correspondeAoFiltro()` | Incluir, se o campo deve ser pesquisável. |
+| `backend/app/chat.py`, `Card` | Incluir, se a IA deve conhecer o campo. Sem isso, ele é ignorado. |
 
 O valor padrão importa porque o usuário já tem cards salvos e arquivos exportados sem o campo novo. Se `undefined` for recusado na importação, os arquivos antigos dele deixam de abrir.
 

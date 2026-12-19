@@ -109,17 +109,33 @@ const quadroBase = () => ({
   }
 });
 
+// Espera até a condição valer. Tempos fixos falham quando o servidor demora um pouco mais.
+async function esperarAte(condicao, descricao) {
+  for (let tentativa = 0; tentativa < 100; tentativa += 1) {
+    if (await condicao()) return;
+    await esperar(50);
+  }
+  throw new Error(`tempo esgotado: ${descricao}`);
+}
+
+// Navega ou recarrega e espera a página nova, e não a anterior, terminar de carregar.
+async function carregarPagina(metodo, parametros) {
+  await js("window.paginaAnterior = true");
+  await comando(metodo, parametros);
+  // Durante a troca de página, a consulta pode falhar.
+  await esperarAte(() => js(`!window.paginaAnterior && document.readyState === "complete"`).catch(() => false), "carregar a página");
+  await esperar(100);
+}
+
 async function abrir(conteudo = quadroBase(), tema = "claro") {
   const bruto = typeof conteudo === "string" ? conteudo : JSON.stringify(conteudo);
-  await comando("Page.navigate", { url: urlApp });
-  await esperar(300);
+  await carregarPagina("Page.navigate", { url: urlApp });
   await js(`localStorage.clear();
     localStorage.setItem("${chave}", ${JSON.stringify(bruto)});
     localStorage.setItem("kanban-tema", "${tema}")`);
   erros = [];
   dialogos = [];
-  await comando("Page.reload");
-  await esperar(400);
+  await carregarPagina("Page.reload");
 }
 
 const salvo = () => js(`JSON.parse(localStorage.getItem("${chave}"))`);
@@ -167,6 +183,7 @@ async function tecla(key, { ctrl = false } = {}) {
 }
 
 async function importar(quadro) {
+  const avisosAntes = dialogos.length;
   await js(`(() => {
     const dados = new DataTransfer();
     dados.items.add(new File([${JSON.stringify(JSON.stringify(quadro))}], "kanban.json"));
@@ -174,7 +191,9 @@ async function importar(quadro) {
     entrada.files = dados.files;
     entrada.dispatchEvent(new Event("change"));
   })()`);
-  await esperar(300);
+  // Toda importação termina em um aviso: a confirmação ou o erro.
+  await esperarAte(() => dialogos.length > avisosAntes, "aviso da importação");
+  await esperar(100);
 }
 
 // Execução dos casos.
@@ -202,6 +221,34 @@ async function teste(nome, executar) {
     console.log(`FALHA  ${nome}: ${erro.message}`);
   }
 }
+
+// Abre o chat sem a saudação inicial.
+async function abrirChat() {
+  await abrir();
+  await clicar("#abrir-chat");
+  await js('document.querySelector("#mensagens-chat").replaceChildren()');
+}
+
+// Simula o backend: guarda cada pedido em pedidosChat e devolve a resposta indicada.
+const responderChat = (corpo, { status = 200, atraso = 0, semConexao = false } = {}) => js(`(() => {
+  window.pedidosChat ??= [];
+  window.fetch = async (url, { body }) => {
+    if (url !== "/api/chat") throw new Error("endereço inesperado: " + url);
+    window.pedidosChat.push(JSON.parse(body));
+    await new Promise(concluir => setTimeout(concluir, ${atraso}));
+    if (${semConexao}) throw new TypeError("Failed to fetch");
+    return new Response(${JSON.stringify(JSON.stringify(corpo))}, { status: ${status} });
+  };
+})()`);
+
+async function perguntar(texto) {
+  await focar("#texto-chat");
+  await digitar(texto);
+  await tecla("Enter");
+}
+
+const mensagensChat = () => js(`[...document.querySelectorAll(".mensagem-chat")]
+  .map(item => [item.className.split("mensagem-").at(-1), item.textContent])`);
 
 const titulo1 = '[data-card-id="c1"] .titulo-card';
 const primeiroTitulo = async () => (await salvo()).cards["a-fazer"][0].titulo;
@@ -442,8 +489,7 @@ async function executarTestes() {
     for (const id of ["a-fazer", "fazendo", "feito"]) await clicar(`[data-status="${id}"] .excluir-coluna`);
     igual((await salvo()).colunas.map(coluna => coluna.id), ["feito"]);
     conferir(await existe("#toast-exclusao[hidden]"), "o Desfazer ficou aberto sem a coluna do card");
-    await comando("Page.reload");
-    await esperar(400);
+    await carregarPagina("Page.reload");
     igual(await js('document.querySelectorAll(".coluna").length'), 1);
   });
   await teste("formato antigo é convertido", async () => {
@@ -487,6 +533,69 @@ async function executarTestes() {
     })()`);
     conferir(await existe('[data-status="feito"] [data-card-id="c9"]'));
   });
+  await teste("o assistente abre pelo botão e fecha com Esc", async () => {
+    await abrir();
+    conferir(await existe("#painel-chat[hidden]"), "o painel começou aberto");
+    await clicar("#abrir-chat");
+    conferir(await existe("#painel-chat:not([hidden]) #texto-chat:focus"), "o painel não abriu com o foco no campo");
+    await tecla("Escape");
+    conferir(await existe("#painel-chat[hidden]"), "o painel não fechou");
+    conferir(await existe('#abrir-chat[aria-expanded="false"]:focus'), "o foco não voltou ao botão");
+  });
+  await teste("o chat envia histórico, quadro e data, e não altera o quadro", async () => {
+    await abrirChat();
+    const antes = await js("({ colunas, cards })");
+    await responderChat({ mensagem: "<b>Um</b>\nestá atrasado" });
+    await perguntar("O que está atrasado?");
+    igual(await mensagensChat(), [["usuaria", "O que está atrasado?"], ["assistente", "<b>Um</b>\nestá atrasado"]]);
+    conferir(!(await existe("#mensagens-chat b")), "a resposta entrou como HTML");
+    await js('document.querySelector(\'[data-card-id="c2"] .excluir-card\').click()');
+    const depois = await salvo();
+    await perguntar("E a prioridade?");
+    const [primeiro, segundo] = await js("window.pedidosChat");
+    igual([primeiro.quadro, primeiro.hoje, primeiro.mensagens], [antes, hoje(), [{ autor: "usuaria", texto: "O que está atrasado?" }]]);
+    igual([segundo.quadro, segundo.mensagens.map(mensagem => mensagem.autor)], [depois, ["usuaria", "assistente", "usuaria"]]);
+    igual(await salvo(), depois);
+  });
+  await teste("o chat indica a espera e não envia duas vezes", async () => {
+    await abrirChat();
+    await responderChat({ mensagem: "Pronto" }, { atraso: 400 });
+    await perguntar("Oi");
+    conferir(await existe(".mensagem-espera"), "faltou indicar a espera");
+    await perguntar("De novo");
+    igual(await js("window.pedidosChat.length"), 1);
+    await esperar(500);
+    conferir(!(await existe(".mensagem-espera, #enviar-chat:disabled")), "a espera não terminou");
+    igual(await js('document.querySelector("#texto-chat").value'), "De novo");
+  });
+  await teste("enviar pelo botão mantém o foco no chat", async () => {
+    await abrirChat();
+    await responderChat({ mensagem: "Pronto" });
+    await focar("#texto-chat");
+    await digitar("Oi");
+    await clicar("#enviar-chat");
+    igual((await mensagensChat()).at(-1), ["assistente", "Pronto"]);
+    conferir(await existe("#texto-chat:focus"), "o foco saiu do campo");
+  });
+  await teste("erro no chat é explicado e devolve a pergunta ao campo", async () => {
+    await abrirChat();
+    for (const [corpo, opcoesResposta, trecho] of [
+      [{ detail: "A IA demorou demais." }, { status: 504 }, "A IA demorou demais."],
+      [{ detail: [{ msg: "interno" }] }, { status: 422 }, "Algo deu errado"],
+      [null, { semConexao: true }, "Não foi possível falar com o servidor"]
+    ]) {
+      await responderChat(corpo, opcoesResposta);
+      await js('document.querySelector("#texto-chat").value = ""');
+      await perguntar("Oi");
+      const [tipo, texto] = (await mensagensChat()).at(-1);
+      igual([tipo, texto.startsWith(trecho)], ["erro", true]);
+      igual(await js('document.querySelector("#texto-chat").value'), "Oi");
+    }
+    await responderChat({ mensagem: "Agora sim" });
+    await tecla("Enter");
+    igual((await js("window.pedidosChat")).at(-1).mensagens.length, 1);
+    igual((await mensagensChat()).at(-1), ["assistente", "Agora sim"]);
+  });
   for (const tema of ["claro", "escuro"]) {
     await teste(`textos principais legíveis no tema ${tema}`, async () => {
       await abrir(undefined, tema);
@@ -500,6 +609,8 @@ async function executarTestes() {
 async function medirContrastes() {
   await js(`document.querySelector('[data-status="feito"]').classList.add("destino-ativo");
     document.querySelector("#toast-exclusao").hidden = false;
+    painelChat.hidden = false;
+    ["usuaria", "espera", "erro"].forEach(tipo => mostrarMensagemChat("Texto", tipo));
     abrirModalCard("c1")`);
   await esperar(400);
   return js(`(() => {
@@ -517,7 +628,8 @@ async function medirContrastes() {
       }, [255, 255, 255]);
     };
     const seletores = ["h1", "#busca-cards", ".limpar-filtros", ".titulo-card", ".entrega-atrasada", ".entrega-hoje", ".destino-ativo h2",
-      ".checklist-card", "#titulo-modal", ".texto-item-checklist", ".adicionar-item-checklist", ".botao-cancelar", ".botao-salvar", "#desfazer-exclusao"];
+      ".checklist-card", "#titulo-modal", ".texto-item-checklist", ".adicionar-item-checklist", ".botao-cancelar", ".botao-salvar", "#desfazer-exclusao",
+      "#titulo-chat", ".mensagem-usuaria", ".mensagem-assistente", ".mensagem-espera", ".mensagem-erro", "#texto-chat", "#enviar-chat", ".aviso-chat"];
     return Object.fromEntries(seletores.map(seletor => {
       const elemento = document.querySelector(seletor);
       const [menor, maior] = [luz(cor(getComputedStyle(elemento).color)), luz(fundo(elemento))].sort((a, b) => a - b);

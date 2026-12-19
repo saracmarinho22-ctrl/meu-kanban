@@ -4,6 +4,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/uv
 
 # Usa o Python da imagem, sem baixar outro.
 ENV UV_PYTHON_DOWNLOADS=never UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+# Sem isto, o LiteLLM baixa uma tabela de preços da internet ao iniciar.
+ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 
 # As dependências ficam em uma camada própria, refeita só quando mudam.
 WORKDIR /app/backend

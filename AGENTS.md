@@ -45,9 +45,11 @@ frontend/
     modal.js          Janela de edição do card
     mover.js          Arrastar e soltar, e teclado
     arquivo.js        Exportar e importar
+    chat.js           Painel de chat com a IA
     app.js            Eventos gerais e inicialização
 backend/              Projeto uv
   app/main.py         Servidor FastAPI, que entrega o frontend
+  app/chat.py         Rota POST /api/chat e chamada à IA
   tests/              Testes com pytest
 scripts/              Iniciar e parar o app no Windows, Mac e Linux
 Dockerfile            Imagem do app e etapa de testes do backend
@@ -103,6 +105,12 @@ O estado fica nas variáveis `colunas` e `cards`, em `frontend/src/js/dados.js`,
 - O clique no card espera 250 ms para abrir o modal, para não ser confundido com o duplo clique no título.
 - Os avisos de entrega comparam com `dataDeHoje()`, no fuso do usuário. Não use `toISOString()` para obter o dia atual. A coluna "Feito" (`colunaConcluida()`) mostra a data sem aviso.
 - Os eventos do quadro são delegados em `#quadro`. Colunas e cards recriados não precisam de listeners próprios.
+
+## Chat
+
+O histórico da conversa fica só na memória da página, em `conversa` (`chat.js`). O chat só lê o quadro. Quem calcula o que está atrasado é o backend (`situacao_entrega()`), com a data enviada pelo navegador, e não a IA. A regra da coluna "Feito" existe nos dois lados: ao mudar `colunaConcluida()`, mude também `coluna_concluida()`. Erros viram um `detail` em português, sem detalhes internos, e o painel o mostra.
+
+Nos testes, a IA é sempre simulada. Não chame a API de verdade.
 
 ## Cuidados ao alterar o CSS
 
