@@ -24,3 +24,8 @@ node_modules/
 
 # Quadros exportados pelo app (dados pessoais)
 kanban*.json
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/

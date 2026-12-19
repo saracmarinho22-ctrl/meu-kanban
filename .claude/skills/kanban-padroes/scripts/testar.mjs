@@ -1,5 +1,5 @@
 // Testa o Meu Kanban em um Chrome ou Edge sem janela, com um perfil temporário.
-// Uso: node testar.mjs [--capturas <pasta>] [--navegador <caminho>] [--app <pasta>]
+// Uso: node testar.mjs [--capturas <pasta>] [--navegador <caminho>] [--app <pasta> | --url <endereço>]
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,10 +8,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const { values: opcoes } = parseArgs({
-  options: { capturas: { type: "string" }, navegador: { type: "string" }, app: { type: "string" } }
+  options: { capturas: { type: "string" }, navegador: { type: "string" }, app: { type: "string" }, url: { type: "string" } }
 });
-const pastaApp = resolve(opcoes.app ?? fileURLToPath(new URL("../../../../", import.meta.url)));
-const urlApp = pathToFileURL(join(pastaApp, "index.html")).href;
+const pastaApp = resolve(opcoes.app ?? fileURLToPath(new URL("../../../../frontend/", import.meta.url)));
+const urlApp = opcoes.url ?? pathToFileURL(join(pastaApp, "index.html")).href;
 const navegador = opcoes.navegador ?? [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
