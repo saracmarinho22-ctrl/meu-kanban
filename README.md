@@ -33,9 +33,19 @@ No quadro:
 | Ctrl + ← → | Mover o card entre colunas |
 | Ctrl + ↑ ↓ | Mudar a posição do card na coluna |
 
+## Assistente de IA
+
+O botão **Assistente** abre um chat que responde perguntas sobre o quadro, como "o que está atrasado?". Ele ainda não altera os cards. Recarregar a página começa uma conversa nova.
+
+Para ativá-lo:
+
+1. Copie `.env.example` para `.env`.
+2. Preencha `OPENROUTER_API_KEY` com a sua chave do [OpenRouter](https://openrouter.ai/keys). O uso é cobrado na sua conta.
+3. Inicie o app de novo.
+
 ## Seus dados
 
-O quadro fica salvo apenas no navegador em que você o usa. Limpar os dados do navegador apaga o quadro: use **Exportar** para guardar uma cópia e **Importar** para restaurá-la.
+O quadro fica salvo apenas no navegador em que você o usa. A exceção é o assistente: a cada mensagem, a conversa e todo o quadro são enviados ao OpenRouter para gerar a resposta. Limpar os dados do navegador apaga o quadro: use **Exportar** para guardar uma cópia e **Importar** para restaurá-la.
 
 Se você usava o app abrindo o `index.html` direto do disco, seus cards não aparecem em http://localhost:8000, porque o navegador separa os dados por endereço. Abra `frontend/index.html`, clique em **Exportar** e importe o arquivo no novo endereço. Se o quadro antigo não aparecer ali, copie `frontend/index.html` e `frontend/src` para o lugar de onde você abria o app, exporte de lá e apague as cópias.
 
@@ -55,9 +65,11 @@ frontend/
     modal.js          Janela de edição do card
     mover.js          Arrastar e soltar, e teclado
     arquivo.js        Exportar e importar
+    chat.js           Painel de chat com a IA
     app.js            Eventos e inicialização
 backend/              Projeto uv
   app/main.py         Servidor FastAPI, que entrega o frontend
+  app/chat.py         Rota POST /api/chat e chamada à IA
   tests/              Testes com pytest
 scripts/              Iniciar e parar o app no Windows, Mac e Linux
 Dockerfile            Imagem do app e etapa de testes do backend
