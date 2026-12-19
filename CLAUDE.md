@@ -58,3 +58,37 @@ Ao mudar o formato, mantenha a leitura dos dados já salvos. `carregar()` ainda 
 ## CSS
 
 Cores ficam em variáveis no `:root`, com as versões escuras em `body[data-theme="escuro"]`. `--white` é fundo de superfície e fica escura no tema escuro: para texto, use `--text`, `--onAccent` ou `--toastText`.
+## Visão do produto
+
+O Meu Kanban é um app de quadro Kanban com um **assistente de IA**. Além de arrastar e editar cards, a usuária conversa com um chat que entende o quadro e age nele: cria, move, edita e exclui cards, e responde perguntas sobre as tarefas.
+
+## Processo de desenvolvimento
+
+Quando receber uma feature para fazer:
+1. Use as ferramentas da Atlassian para ler a issue no Jira
+2. Siga a skill `jira-para-pr` e o processo de 7 passos do plugin feature-dev, sem pular etapas
+3. Teste a feature a fundo com testes unitários e de integração e corrija qualquer problema
+4. Abra um PR usando o `gh`
+
+## Design da IA
+
+Sempre que escrever código que chama um LLM, use a skill `llm-openrouter` (LiteLLM via OpenRouter, modelo gpt-oss-120b com a Cerebras como provedor). Use Structured Outputs para que cada resposta traga:
+- `mensagem`: o texto que aparece no chat
+- `acoes`: a lista de ações para aplicar no quadro
+
+O backend não guarda estado: a cada mensagem, o frontend envia o histórico da conversa e o estado atual do quadro (colunas e cards). Faça uma única chamada ao LLM por mensagem, sem streaming.
+
+Antes de executar uma ação destrutiva (excluir), o frontend pede confirmação.
+
+## Design técnico
+
+- `frontend/`: o app atual (HTML, CSS e JS puro), com um painel de chat lateral
+- `backend/`: projeto `uv` com FastAPI, que também serve o frontend como arquivos estáticos
+- Endpoint principal: `POST /api/chat`
+- O projeto inteiro roda num container Docker
+- Scripts em `scripts/`:
+  - `start-windows.ps1` / `stop-windows.ps1`
+  - `start-mac.sh` / `stop-mac.sh`
+  - `start-linux.sh` / `stop-linux.sh`
+- O app roda em http://localhost:8000
+- A chave fica em `.env` (`OPENROUTER_API_KEY`), que **nunca** vai para o git. Mantenha um `.env.example` sem valores
