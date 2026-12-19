@@ -1,43 +1,52 @@
 # Meu Kanban
 
-Quadro Kanban pessoal em HTML, CSS e JavaScript puros. Não há dependências, build nem servidor.
+Quadro Kanban pessoal: frontend em HTML, CSS e JavaScript puros, sem dependências nem build, entregue por um backend FastAPI em um container Docker.
 
 ## Como executar e verificar
 
-- Abra `index.html` direto no navegador (precisa funcionar em `file://`, então não use módulos ES nem `fetch` de arquivos locais).
-- Testes automatizados (Node 22+ e Chrome ou Edge): `node .claude/skills/kanban-padroes/scripts/testar.mjs`.
-- Verificação de sintaxe: `node --check src/js/<arquivo>.js` (um arquivo por vez).
+- Inicie com `scripts/start-windows.ps1`, `start-mac.sh` ou `start-linux.sh` e abra http://localhost:8000. Os scripts `stop-*` encerram. Rode o `start-*` de novo depois de mudar o código: a imagem leva uma cópia dele.
+- Testes do frontend (Node 22+ e Chrome ou Edge): `node .claude/skills/kanban-padroes/scripts/testar.mjs`. Com `--url http://localhost:8000`, testam o app no container.
+- Testes do backend: `docker build --target testes --progress plain .`.
+- Verificação de sintaxe: `node --check frontend/src/js/<arquivo>.js` (um arquivo por vez).
 - Depois de mudar algo, rode os testes e confira no navegador o que eles não cobrem, nos temas claro e escuro: criar, editar (modal e duplo clique), arrastar, mover com Ctrl + setas, criar/renomear/excluir colunas, filtrar, excluir/desfazer, exportar/importar.
 
 ## Estrutura
 
 ```text
-index.html            Página e ordem de carregamento dos scripts
-src/css/style.css     Estilos e temas
-src/js/
-  config.js           Constantes e elementos da página
-  dados.js            Estado, validação e localStorage
-  tema.js             Tema claro e escuro
-  renderizacao.js     Desenho do quadro e filtros
-  colunas.js          Criar, renomear e excluir colunas
-  cards.js            Criar, excluir e editar cards
-  modal.js            Janela de edição do card
-  mover.js            Arrastar e soltar, e teclado
-  arquivo.js          Exportar e importar
-  app.js              Eventos e inicialização
+frontend/
+  index.html          Página e ordem de carregamento dos scripts
+  src/css/style.css   Estilos e temas
+  src/js/             Scripts do app:
+    config.js         Constantes e elementos da página
+    dados.js          Estado, validação e localStorage
+    tema.js           Tema claro e escuro
+    renderizacao.js   Desenho do quadro e filtros
+    colunas.js        Criar, renomear e excluir colunas
+    cards.js          Criar, excluir e editar cards
+    modal.js          Janela de edição do card
+    mover.js          Arrastar e soltar, e teclado
+    arquivo.js        Exportar e importar
+    app.js            Eventos e inicialização
+backend/              Projeto uv
+  app/main.py         Servidor FastAPI, que entrega o frontend
+  tests/              Testes com pytest
+scripts/              Iniciar e parar o app no Windows, Mac e Linux
+Dockerfile            Imagem do app e etapa de testes do backend
 ```
 
-Os arquivos de `src/js` são scripts clássicos e compartilham o escopo global: não repita nomes de topo entre eles. A ordem em `index.html` importa: `config.js` e `dados.js` primeiro, `app.js` por último. Código executado durante o carregamento só pode usar o que já foi carregado. Ao criar um arquivo, inclua-o em `index.html`.
+Os arquivos de `frontend/src/js` são scripts clássicos e compartilham o escopo global: não repita nomes de topo entre eles. A ordem em `frontend/index.html` importa: `config.js` e `dados.js` primeiro, `app.js` por último. Código executado durante o carregamento só pode usar o que já foi carregado. Ao criar um arquivo, inclua-o em `index.html`.
+
+Em `backend/app/main.py`, declare as rotas antes do `app.mount("/", ...)`, que captura todo o resto.
 
 ## Convenções
 
 - Código, comentários, nomes de classes e textos da interface em português. As variáveis CSS são em inglês (`--buttonBg`).
-- Indentação de 2 espaços, aspas duplas, ponto e vírgula, finais de linha CRLF.
+- Indentação de 2 espaços (4 em Python), aspas duplas, ponto e vírgula no JavaScript. Finais de linha CRLF, exceto nos `.sh`, que precisam de LF. Os `.ps1` usam UTF-8 com BOM, por causa dos acentos no PowerShell 5.1.
 - Texto do usuário entra no DOM por `textContent`, nunca por `innerHTML`.
 
 ## Dados
 
-O estado fica em `colunas` e `cards` (`src/js/dados.js`) e no `localStorage`:
+O estado fica em `colunas` e `cards` (`frontend/src/js/dados.js`) e no `localStorage`, que é separado por endereço (`localhost:8000` não vê o que foi salvo em `file://`):
 
 - `kanban-simples-cards`: `{ colunas: [{ id, titulo }], cards: { [idColuna]: [{ id, titulo, descricao, prioridade, entrega, checklist }] } }`. A ordem dos arrays é a ordem na tela; `prioridade` é `baixa`, `media` ou `alta`; `entrega` é `AAAA-MM-DD` ou vazia; `checklist` é `[{ id, texto, feito }]`, com `feito` booleano (cards antigos recebem `[]`).
 - `kanban-simples-cards-backup`: dados originais, quando não foi possível lê-los.
@@ -58,6 +67,7 @@ Ao mudar o formato, mantenha a leitura dos dados já salvos. `carregar()` ainda 
 ## CSS
 
 Cores ficam em variáveis no `:root`, com as versões escuras em `body[data-theme="escuro"]`. `--white` é fundo de superfície e fica escura no tema escuro: para texto, use `--text`, `--onAccent` ou `--toastText`.
+
 ## Visão do produto
 
 O Meu Kanban é um app de quadro Kanban com um **assistente de IA**. Além de arrastar e editar cards, a usuária conversa com um chat que entende o quadro e age nele: cria, move, edita e exclui cards, e responde perguntas sobre as tarefas.

@@ -1,10 +1,20 @@
 # Meu Kanban
 
-Quadro Kanban simples e pessoal, que roda direto no navegador, sem instalação.
+Quadro Kanban simples e pessoal, que roda no seu computador com Docker.
 
 ## Como usar
 
-Abra o arquivo `index.html` no navegador.
+Com o [Docker](https://www.docker.com/products/docker-desktop/) aberto, rode na pasta do projeto:
+
+| Sistema | Iniciar | Parar |
+| --- | --- | --- |
+| Windows | `powershell -ExecutionPolicy Bypass -File scripts/start-windows.ps1` | `powershell -ExecutionPolicy Bypass -File scripts/stop-windows.ps1` |
+| Mac | `bash scripts/start-mac.sh` | `bash scripts/stop-mac.sh` |
+| Linux | `bash scripts/start-linux.sh` | `bash scripts/stop-linux.sh` |
+
+Depois, acesse http://localhost:8000. O app só fica acessível no seu computador.
+
+No quadro:
 
 - Crie, renomeie e exclua colunas.
 - Clique em um card para editá-lo, ou dê um duplo clique no título para mudar só o nome.
@@ -27,20 +37,33 @@ Abra o arquivo `index.html` no navegador.
 
 O quadro fica salvo apenas no navegador em que você o usa. Limpar os dados do navegador apaga o quadro: use **Exportar** para guardar uma cópia e **Importar** para restaurá-la.
 
+Se você usava o app abrindo o `index.html` direto do disco, seus cards não aparecem em http://localhost:8000, porque o navegador separa os dados por endereço. Abra `frontend/index.html`, clique em **Exportar** e importe o arquivo no novo endereço. Se o quadro antigo não aparecer ali, volte o `index.html` e a pasta `src` para o lugar original e exporte de lá.
+
 ## Estrutura
 
 ```text
-index.html            Página e ordem de carregamento dos scripts
-src/css/style.css     Estilos e temas
-src/js/
-  config.js           Constantes e elementos da página
-  dados.js            Estado, validação e localStorage
-  tema.js             Tema claro e escuro
-  renderizacao.js     Desenho do quadro e filtros
-  colunas.js          Criar, renomear e excluir colunas
-  cards.js            Criar, excluir e editar cards
-  modal.js            Janela de edição do card
-  mover.js            Arrastar e soltar, e teclado
-  arquivo.js          Exportar e importar
-  app.js              Eventos e inicialização
+frontend/
+  index.html          Página e ordem de carregamento dos scripts
+  src/css/style.css   Estilos e temas
+  src/js/             Scripts do app:
+    config.js         Constantes e elementos da página
+    dados.js          Estado, validação e localStorage
+    tema.js           Tema claro e escuro
+    renderizacao.js   Desenho do quadro e filtros
+    colunas.js        Criar, renomear e excluir colunas
+    cards.js          Criar, excluir e editar cards
+    modal.js          Janela de edição do card
+    mover.js          Arrastar e soltar, e teclado
+    arquivo.js        Exportar e importar
+    app.js            Eventos e inicialização
+backend/              Projeto uv
+  app/main.py         Servidor FastAPI, que entrega o frontend
+  tests/              Testes com pytest
+scripts/              Iniciar e parar o app no Windows, Mac e Linux
+Dockerfile            Imagem do app e etapa de testes do backend
 ```
+
+## Testes
+
+- Frontend (Node 22+ e Chrome ou Edge): `node .claude/skills/kanban-padroes/scripts/testar.mjs`
+- Backend: `docker build --target testes --progress plain .`

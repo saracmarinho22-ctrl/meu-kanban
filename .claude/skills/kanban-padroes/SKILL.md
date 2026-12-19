@@ -9,6 +9,8 @@ A estrutura, as convenções e o formato dos dados estão no `CLAUDE.md` da raiz
 
 ## Fluxo de trabalho
 
+Os caminhos abaixo são relativos a `frontend/` (os scripts, a `frontend/src/js/`).
+
 1. Leia os arquivos envolvidos antes de editar. Eles são curtos, e quase sempre já existe algo parecido para seguir.
 2. Faça a menor mudança que resolve o pedido, reaproveitando funções, classes e variáveis CSS existentes.
 3. Rode o teste (veja "Testar") e corrija o que falhar.
@@ -69,11 +71,14 @@ Use as variáveis de cor existentes. Se criar uma, defina o valor claro no `:roo
 node .claude/skills/kanban-padroes/scripts/testar.mjs
 ```
 
-O script precisa só do Node (22 ou mais novo) e do Chrome ou Edge. Ele abre o `index.html` por `file://`, como o usuário faz, em um perfil temporário, então não toca nos cards dele. O código de saída é 0 quando tudo passa.
+O script precisa só do Node (22 ou mais novo) e do Chrome ou Edge. Ele abre o `frontend/index.html` direto do disco, sem precisar do Docker, em um perfil temporário, então não toca nos cards do usuário. O código de saída é 0 quando tudo passa.
 
+- `--url http://localhost:8000` testa o app servido pelo container. Use antes de abrir um PR, com a imagem recém-construída.
 - `--capturas <pasta>` salva imagens dos temas claro e escuro. Use uma pasta fora do projeto e olhe as imagens sempre que mexer no visual.
 - `--navegador <caminho>` indica o executável, se ele não for encontrado.
 
 Para um novo caso, acrescente uma chamada a `teste()` no script e confira que ela falha sem a sua mudança; um teste que nunca falha não protege nada.
 
-O script não cobre a troca de tema pelo botão, o arquivo gerado por "Exportar" nem telas de celular. Verifique à parte se a mudança afetar isso. O Playwright MCP bloqueia `file://`; para usá-lo, é preciso servir a pasta em um servidor local temporário.
+O script não cobre a troca de tema pelo botão, o arquivo gerado por "Exportar" nem telas de celular. Verifique à parte se a mudança afetar isso. O Playwright MCP bloqueia `file://`; use-o em http://localhost:8000.
+
+Para o backend, rode `docker build --target testes --progress plain .`.

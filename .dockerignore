@@ -1,0 +1,9 @@
+# Só entra na imagem o que o Dockerfile copia.
+*
+!backend/
+!frontend/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.env
+**/.env.*

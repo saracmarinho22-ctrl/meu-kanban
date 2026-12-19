@@ -1,1 +1,3 @@
 * text=auto
+# Com CRLF, estes scripts não rodam no Mac nem no Linux.
+*.sh text eol=lf
