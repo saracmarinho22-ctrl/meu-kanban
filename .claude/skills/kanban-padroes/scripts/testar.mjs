@@ -99,7 +99,9 @@ const quadroBase = () => ({
   colunas: [{ id: "a-fazer", titulo: "A fazer" }, { id: "fazendo", titulo: "Fazendo" }, { id: "feito", titulo: "Feito" }],
   cards: {
     "a-fazer": [
-      { id: "c1", titulo: "Um", descricao: "texto", prioridade: "alta", entrega: "2020-01-05" },
+      { id: "c1", titulo: "Um", descricao: "texto", prioridade: "alta", entrega: "2020-01-05", checklist: [
+        { id: "i1", texto: "Comprar pão", feito: true }, { id: "i2", texto: "Lavar louça", feito: false }
+      ] },
       { id: "c2", titulo: "Dois", descricao: "", prioridade: "baixa", entrega: hoje() }
     ],
     fazendo: [],
@@ -288,6 +290,43 @@ async function executarTestes() {
       await js('abrirModalCard("c1")');
     }
   });
+  await teste("card mostra o progresso do checklist", async () => {
+    await abrir();
+    igual(await js('document.querySelector(\'[data-card-id="c1"] .checklist-card\').title'), "Checklist: 1 de 2 concluídas");
+    conferir(!(await existe('[data-card-id="c2"] .checklist-card')), "card sem checklist mostrou o progresso");
+  });
+  await teste("modal adiciona, marca, edita e remove subtarefas", async () => {
+    await abrirModal();
+    igual(await js('document.querySelector("#progresso-checklist-modal").textContent'), "(1/2)");
+    await focar("#novo-item-checklist");
+    await digitar("Pagar conta");
+    await tecla("Enter");
+    conferir(await modalAberto(), "Enter na nova subtarefa fechou o modal");
+    igual(await js('document.querySelector("#novo-item-checklist").value'), "");
+    await clicar('[data-item-id="i2"] .marcar-item-checklist');
+    await clicar('[data-item-id="i1"] .remover-item-checklist');
+    await js('document.querySelector(\'[data-item-id="i2"] .texto-item-checklist\').select()');
+    await digitar("Lavar a louça");
+    igual(await js('document.querySelector("#progresso-checklist-modal").textContent'), "(1/2)");
+    await clicar(".botao-salvar");
+    const { checklist } = (await salvo()).cards["a-fazer"][0];
+    igual(checklist.map(item => [item.texto, item.feito]), [["Lavar a louça", true], ["Pagar conta", false]]);
+    igual(await js('document.querySelector(\'[data-card-id="c1"] .checklist-card span\').textContent'), "☑ 1/2");
+  });
+  await teste("cancelar o modal descarta mudanças no checklist", async () => {
+    await abrirModal();
+    await clicar('[data-item-id="i1"] .remover-item-checklist');
+    await clicar("#cancelar-modal");
+    igual((await salvo()).cards["a-fazer"][0].checklist.length, 2);
+    await js('abrirModalCard("c1")');
+    igual(await js('document.querySelectorAll(".item-checklist").length'), 2);
+  });
+  await teste("busca encontra o texto das subtarefas", async () => {
+    await abrir();
+    await focar("#busca-cards");
+    await digitar("louça");
+    igual(await js('[...document.querySelectorAll(".card:not([hidden])")].map(card => card.dataset.cardId).join()'), "c1");
+  });
   await teste("avisos de entrega seguem o dia local, a coluna e a virada do dia", async () => {
     // 22h30 em São Paulo: em UTC já é dia 11.
     await comando("Emulation.setTimezoneOverride", { timezoneId: "America/Sao_Paulo" });
@@ -423,12 +462,13 @@ async function executarTestes() {
     quadro.cards.feito.push({ id: "c9", titulo: "Importado" });
     await importar(quadro);
     igual(await ordem(), "c1,c2||c9");
-    const { prioridade, entrega } = (await salvo()).cards.feito[0];
-    igual([prioridade, entrega], ["media", ""]);
+    const { prioridade, entrega, checklist } = (await salvo()).cards.feito[0];
+    igual([prioridade, entrega, checklist], ["media", "", []]);
   });
   await teste("importar recusa arquivo inválido sem alterar o quadro", async () => {
     for (const invalido of [{ id: "c1", titulo: "Repetido" }, { id: "c9", titulo: "X", prioridade: "urgente" },
-      { id: "c9", titulo: "X", entrega: "2026-02-30" }]) {
+      { id: "c9", titulo: "X", entrega: "2026-02-30" }, { id: "c9", titulo: "X", checklist: "não é lista" },
+      { id: "c9", titulo: "X", checklist: [{ id: "i9", texto: "Sem feito" }] }]) {
       await abrir();
       const quadro = quadroBase();
       quadro.cards.feito.push(invalido);
@@ -460,7 +500,7 @@ async function executarTestes() {
 async function medirContrastes() {
   await js(`document.querySelector('[data-status="feito"]').classList.add("destino-ativo");
     document.querySelector("#toast-exclusao").hidden = false;
-    document.querySelector("#modal-card").showModal()`);
+    abrirModalCard("c1")`);
   await esperar(400);
   return js(`(() => {
     const cor = texto => texto.match(/[\\d.]+/g).map(Number);
@@ -477,7 +517,7 @@ async function medirContrastes() {
       }, [255, 255, 255]);
     };
     const seletores = ["h1", "#busca-cards", ".limpar-filtros", ".titulo-card", ".entrega-atrasada", ".entrega-hoje", ".destino-ativo h2",
-      "#titulo-modal", ".botao-cancelar", ".botao-salvar", "#desfazer-exclusao"];
+      ".checklist-card", "#titulo-modal", ".texto-item-checklist", ".adicionar-item-checklist", ".botao-cancelar", ".botao-salvar", "#desfazer-exclusao"];
     return Object.fromEntries(seletores.map(seletor => {
       const elemento = document.querySelector(seletor);
       const [menor, maior] = [luz(cor(getComputedStyle(elemento).color)), luz(fundo(elemento))].sort((a, b) => a - b);

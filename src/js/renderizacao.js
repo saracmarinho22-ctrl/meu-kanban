@@ -74,7 +74,8 @@ function aplicarFiltros() {
 
 function correspondeAoFiltro(card) {
   const termo = buscaCards.value.trim().toLocaleLowerCase("pt-BR");
-  const texto = `${card.titulo} ${card.descricao}`.toLocaleLowerCase("pt-BR");
+  const subtarefas = card.checklist.map(item => item.texto).join(" ");
+  const texto = `${card.titulo} ${card.descricao} ${subtarefas}`.toLocaleLowerCase("pt-BR");
   const prioridadeFiltro = filtroPrioridade.value;
   return texto.includes(termo) &&
     (prioridadeFiltro === "todas" || card.prioridade === prioridadeFiltro);
@@ -112,6 +113,7 @@ function criarElementoCard(card, coluna) {
     iconeDescricao.textContent = "≡";
     conteudo.append(iconeDescricao);
   }
+  if (card.checklist.length) conteudo.append(criarProgressoChecklist(card.checklist));
 
   const prioridade = document.createElement("select");
   prioridade.draggable = false;
@@ -140,6 +142,20 @@ function criarElementoCard(card, coluna) {
   mostrarPrioridade(elemento, prioridade, card.prioridade);
   mostrarTitulo(elemento, card.titulo);
   mostrarEntrega(elemento, card.entrega, colunaConcluida(coluna));
+  return elemento;
+}
+
+// Mostra quantas subtarefas do checklist estão concluídas, como “☑ 2/5”.
+function criarProgressoChecklist(checklist) {
+  const concluidas = checklist.filter(item => item.feito).length;
+  const elemento = document.createElement("div");
+  elemento.className = "checklist-card";
+  if (concluidas === checklist.length) elemento.classList.add("checklist-completo");
+  elemento.title = `Checklist: ${concluidas} de ${checklist.length} concluídas`;
+  const visivel = document.createElement("span");
+  visivel.setAttribute("aria-hidden", "true");
+  visivel.textContent = `☑ ${concluidas}/${checklist.length}`;
+  elemento.append(visivel, criarTextoLeitor(elemento.title));
   return elemento;
 }
 

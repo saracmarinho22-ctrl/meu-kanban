@@ -90,7 +90,8 @@ function normalizarCard(card, coluna, idsCards, estrito) {
     card.titulo.trim().length > 0 &&
     (card.descricao === undefined || typeof card.descricao === "string") &&
     (card.prioridade === undefined || prioridades.includes(card.prioridade)) &&
-    (card.entrega === undefined || card.entrega === "" || dataValida(card.entrega));
+    (card.entrega === undefined || card.entrega === "" || dataValida(card.entrega)) &&
+    (card.checklist === undefined || (Array.isArray(card.checklist) && card.checklist.every(itemChecklistValido)));
   if (!estruturaValida || (estrito && !camposValidos)) {
     throw new Error(`Os cards da coluna “${coluna.titulo}” são inválidos.`);
   }
@@ -106,8 +107,19 @@ function normalizarCard(card, coluna, idsCards, estrito) {
     titulo: card.titulo.trim() || tituloPadrao,
     descricao: typeof card.descricao === "string" ? card.descricao : "",
     prioridade: prioridades.includes(card.prioridade) ? card.prioridade : "media",
-    entrega: dataValida(card.entrega) ? card.entrega : ""
+    entrega: dataValida(card.entrega) ? card.entrega : "",
+    checklist: Array.isArray(card.checklist)
+      ? card.checklist.filter(itemChecklistValido).map(item => ({ id: item.id, texto: item.texto.trim(), feito: item.feito }))
+      : []
   };
+}
+
+function itemChecklistValido(item) {
+  return Boolean(item) &&
+    typeof item.id === "string" &&
+    typeof item.texto === "string" &&
+    item.texto.trim().length > 0 &&
+    typeof item.feito === "boolean";
 }
 
 // Confere se o texto é uma data real no formato AAAA-MM-DD.

@@ -38,7 +38,7 @@
     <form class="barra-filtros" id="barra-filtros" role="search">
       <label class="campo-filtro campo-busca" for="busca-cards">
         <span>Buscar cards</span>
-        <input id="busca-cards" type="search" placeholder="Título ou descrição" autocomplete="off">
+        <input id="busca-cards" type="search" placeholder="Título, descrição ou subtarefa" autocomplete="off">
       </label>
       <label class="campo-filtro" for="filtro-prioridade">
         <span>Prioridade</span>
@@ -74,6 +74,14 @@
         Data de entrega
         <input id="entrega-modal" name="entrega" type="date" max="9999-12-31">
       </label>
+      <fieldset class="campo-modal checklist-modal">
+        <legend>Checklist <span class="progresso-checklist-modal" id="progresso-checklist-modal"></span></legend>
+        <ul class="lista-checklist" id="lista-checklist"></ul>
+        <div class="novo-item-checklist">
+          <input id="novo-item-checklist" type="text" placeholder="Nova subtarefa" aria-label="Nova subtarefa" autocomplete="off">
+          <button class="adicionar-item-checklist" id="adicionar-item-checklist" type="button">Adicionar</button>
+        </div>
+      </fieldset>
       <div class="acoes-modal">
         <button class="botao-cancelar" id="cancelar-modal" type="button">Cancelar</button>
         <button class="botao-salvar" type="submit">Salvar</button>
