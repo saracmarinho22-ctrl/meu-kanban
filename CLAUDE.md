@@ -7,6 +7,7 @@ Quadro Kanban pessoal: frontend em HTML, CSS e JavaScript puros, sem dependênci
 - Inicie com `scripts/start-windows.ps1`, `start-mac.sh` ou `start-linux.sh` e abra http://localhost:8000. Os scripts `stop-*` encerram. Rode o `start-*` de novo depois de mudar o código: a imagem leva uma cópia dele.
 - Testes do frontend (Node 22+ e Chrome ou Edge): `node .claude/skills/kanban-padroes/scripts/testar.mjs`. Com `--url http://localhost:8000`, testam o app no container.
 - Testes do backend: `docker build --target testes --progress plain .`.
+- Testes dos hooks do Claude Code (`.claude/hooks`): `node --test .claude/hooks/testes/hooks.test.mjs`.
 - Verificação de sintaxe: `node --check frontend/src/js/<arquivo>.js` (um arquivo por vez).
 - Depois de mudar algo, rode os testes e confira no navegador o que eles não cobrem, nos temas claro e escuro: criar, editar (modal e duplo clique), arrastar, mover com Ctrl + setas, criar/renomear/excluir colunas, filtrar, excluir/desfazer, exportar/importar.
 

@@ -1,18 +1,33 @@
-import { execSync, spawnSync } from "node:child_process";
+// Quando o Claude termina, testa o que mudou no frontend e no backend e ainda não foi commitado.
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { verificar } from "./lib/verificar.mjs";
+
+// A raiz vem do lugar deste arquivo, e não da pasta atual.
+const raiz = fileURLToPath(new URL("../../", import.meta.url));
+const registro = join(tmpdir(), `kanban-testes-${createHash("sha256").update(raiz).digest("hex").slice(0, 12)}.json`);
+
+// Mostra o aviso à usuária sem impedir o fim.
+function avisar(texto) {
+  console.log(JSON.stringify({ systemMessage: texto }));
+}
 
 let entrada = "";
-process.stdin.on("data", (c) => (entrada += c));
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", parte => (entrada += parte));
 process.stdin.on("end", () => {
-  const dados = JSON.parse(entrada || "{}");
-  if (dados.stop_hook_active) process.exit(0); // evita loop infinito
-
-  const mudancas = execSync("git status --porcelain", { encoding: "utf8" });
-  if (!mudancas.includes("frontend/")) process.exit(0); // nada no front, não testa
-
-  const r = spawnSync("node", [".claude/skills/kanban-padroes/scripts/testar.mjs"], { encoding: "utf8" });
-  if (r.status !== 0) {
-    console.error("Os testes do kanban falharam. Corrija antes de terminar:\n" + r.stdout + r.stderr);
-    process.exit(2); // 2 = Claude continua trabalhando
+  try {
+    if (JSON.parse(entrada).stop_hook_active) return; // Evita laço infinito.
+    const { falhas, avisos } = verificar({ raiz, registro });
+    if (falhas.length) {
+      console.error(["Corrija antes de terminar.", ...falhas, ...avisos].join("\n\n"));
+      process.exitCode = 2; // 2 = o Claude continua trabalhando
+    } else if (avisos.length) {
+      avisar(avisos.join("\n\n"));
+    }
+  } catch (erro) {
+    avisar(`O hook testes-ao-parar.mjs não conseguiu verificar as mudanças: ${erro.message}`);
   }
-  process.exit(0);
 });

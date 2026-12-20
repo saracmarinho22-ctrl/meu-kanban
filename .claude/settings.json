@@ -5,13 +5,13 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Read|Edit|Write",
-        "hooks": [{ "type": "command", "command": "node .claude/hooks/protege-env.mjs" }]
+        "matcher": "Read|Edit|Write|Grep|Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protege-env.mjs\"" }]
       }
     ],
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "node .claude/hooks/testes-ao-parar.mjs" }]
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/testes-ao-parar.mjs\"", "timeout": 600 }]
       }
     ]
   }

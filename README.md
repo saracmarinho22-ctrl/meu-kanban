@@ -88,3 +88,4 @@ Dockerfile            Imagem do app e etapa de testes do backend
 
 - Frontend (Node 22+ e Chrome ou Edge): `node .claude/skills/kanban-padroes/scripts/testar.mjs`
 - Backend: `docker build --target testes --progress plain .`
+- Hooks do Claude Code: `node --test .claude/hooks/testes/hooks.test.mjs`
