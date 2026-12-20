@@ -1,0 +1,6 @@
+{
+  "name": "revisor-independente",
+  "description": "Subagents de revisão de código e QA + comando /revisar",
+  "version": "1.0.0",
+  "author": { "name": "Sara Casado" }
+}

@@ -29,3 +29,6 @@ kanban*.json
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Arquivos temporários do Playwright MCP
+.playwright-mcp/

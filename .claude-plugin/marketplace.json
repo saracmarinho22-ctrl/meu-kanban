@@ -1,0 +1,11 @@
+{
+  "name": "sara-tools",
+  "owner": { "name": "Sara Casado" },
+  "plugins": [
+    {
+      "name": "revisor-independente",
+      "source": "./plugins/revisor-independente",
+      "description": "Revisão independente de código e testes de QA com Playwright"
+    }
+  ]
+}
