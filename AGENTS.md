@@ -18,7 +18,7 @@ Os testes automatizados precisam de Node 22 ou mais novo e do Chrome ou Edge. Re
 Depois de cada mudança:
 
 1. Verifique a sintaxe de cada arquivo alterado: `node --check frontend/src/js/app.js`, por exemplo.
-2. Rode os testes do frontend, `node .claude/skills/kanban-padroes/scripts/testar.mjs`, e os do backend, `docker build --target testes --progress plain .`.
+2. Rode os testes do frontend, `node .claude/skills/kanban-padroes/scripts/testar.mjs`, e os do backend, `docker build --target testes --progress plain .`. Se mudar `.claude/hooks`, rode também `node --test .claude/hooks/testes/hooks.test.mjs`.
 3. Inicie o app com `scripts/start-windows.ps1`, `start-mac.sh` ou `start-linux.sh`, abra http://localhost:8000 e confira se não há erros no console.
 4. Teste, nos temas claro e escuro, o que foi alterado e o que pode ter sido afetado:
    - criar, editar (clique e duplo clique no título), excluir e desfazer a exclusão de cards;
