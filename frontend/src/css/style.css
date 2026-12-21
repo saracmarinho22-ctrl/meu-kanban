@@ -275,7 +275,8 @@ h1 {
   font-weight: 650;
 }
 
-.contador {
+.contador,
+.contador-concluidos {
   display: grid;
   min-width: 24px;
   height: 24px;

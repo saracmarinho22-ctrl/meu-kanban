@@ -415,6 +415,22 @@ async function executarTestes() {
       await comando("Emulation.setTimezoneOverride", { timezoneId: "" });
     }
   });
+  await teste("a coluna Feito mostra o contador de concluídos, sem depender do filtro", async () => {
+    const quadro = quadroBase();
+    quadro.cards.feito.push({ id: "c3", titulo: "Três" }, { id: "c4", titulo: "Quatro" });
+    await abrir(quadro);
+    const lido = () => js('document.querySelector(".contador-concluidos")?.textContent');
+    igual(await lido(), "✓ 2");
+    igual(await js('document.querySelectorAll(".contador-concluidos").length'), 1);
+    await focar("#busca-cards");
+    await digitar("três");
+    igual(await lido(), "✓ 2");
+    await clicar("#limpar-filtros");
+    await clicar('[data-card-id="c3"] .excluir-card');
+    igual(await lido(), "✓ 1");
+    await clicar("#desfazer-exclusao");
+    igual(await lido(), "✓ 2");
+  });
   await teste("excluir e desfazer", async () => {
     await abrir();
     await clicar('[data-card-id="c1"] .excluir-card');

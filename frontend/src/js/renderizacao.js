@@ -19,8 +19,14 @@ function renderizar() {
 
     const contador = document.createElement("span");
     contador.className = "contador";
+    cabecalho.append(titulo);
+    if (colunaConcluida(coluna)) {
+      // Total de cards concluídos: não muda com a busca nem com o filtro.
+      const concluidos = document.createElement("span");
+      concluidos.className = "contador-concluidos";
+      cabecalho.append(concluidos);
+    }
     cabecalho.append(
-      titulo,
       contador,
       criarBotaoColuna("renomear-coluna", "✎", `Renomear coluna: ${coluna.titulo}`),
       criarBotaoColuna("excluir-coluna", "×", `Excluir coluna: ${coluna.titulo}`)
@@ -69,6 +75,13 @@ function aplicarFiltros() {
       if (visivel) visiveis += 1;
     });
     elementoColuna.querySelector(".contador").textContent = String(visiveis);
+    const concluidos = elementoColuna.querySelector(".contador-concluidos");
+    if (concluidos) {
+      const total = cards[elementoColuna.dataset.status].length;
+      concluidos.textContent = `✓ ${total}`;
+      concluidos.title = `${total} ${total === 1 ? "card concluído" : "cards concluídos"}`;
+      concluidos.setAttribute("aria-label", concluidos.title);
+    }
   });
 }
 
